@@ -4860,7 +4860,7 @@ function syncInterestBills(ccBal, ccRate, locBal, locRate){
 // 1. Open Terminal and run:
 //    echo -n "yourpassword" | shasum -a 256
 // 2. Copy the hash and paste it below replacing the placeholder
-const DASHBOARD_HASH = '5bc6b78eea35d3319ef15a7f7fc735933cd42f8ba8fff3fb471c0e4845542780';
+const DASHBOARD_HASH = '7da823159f7b10472ce80ba9f0e85dc07892bc2bc98a325f17b6adebb8cb057a';
 
 async function hashPassword(pw){
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pw));
