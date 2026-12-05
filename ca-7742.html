@@ -30,8 +30,8 @@ h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:5px}
 .banner.yellow{background:#713f12;color:#fde68a;border:1px solid #d97706}
 .banner.green{background:#065f46;color:#86efac;border:1px solid #10b981}
 
-.today-panel{background:var(--panel);border:1px solid var(--blue);border-radius:8px;padding:16px;margin-bottom:14px}
-.today-title{font-size:13px;font-weight:700;color:#93c5fd;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;user-select:none}
+.today-panel{background:var(--panel);border:1px solid var(--blue);border-radius:8px;padding:10px 12px;margin-bottom:10px}
+.today-title{font-size:11px;font-weight:700;color:#93c5fd;text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px;user-select:none}
 .today-title::after{content:'  ▾';}
 
 .task-item{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.08)}
@@ -391,75 +391,54 @@ h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:5px}
   </div>
 
   <section id="tab-dashboard">
-    <div class="note-strip" id="changeWhyStrip"></div>
-    <!-- At A Glance low-points card -->
-    <div class="panel" id="atAGlancePanel" style="margin-bottom:14px;border-color:#1e3a5f">
-      <div class="section-header" style="margin-bottom:10px">
+    <!-- At A Glance low-points card — collapsed by default -->
+    <div class="panel" id="atAGlancePanel" style="margin-bottom:10px;border-color:#1e3a5f">
+      <div class="section-header collapse-head" data-collapse-key="atGlance" data-collapse-default="1" onclick="toggleCollapse('atGlance')" style="margin-bottom:10px">
         <div class="section-title" style="color:#93c5fd">👀 AT A GLANCE</div>
-        <div class="small" style="color:var(--muted)">Low points & upcoming money</div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="small" style="color:var(--muted)">Low points & upcoming money</div>
+          <span class="collapse-chev" id="collapse-chev-atGlance">▼</span>
+        </div>
       </div>
-      <div id="atAGlanceGrid"></div>
+      <div id="collapse-body-atGlance" class="collapse-body"><div id="atAGlanceGrid"></div></div>
     </div>
-    <div class="two-col">
-      <div>
-        <div class="panel">
-          <div class="section-header">
-            <div class="section-title">Detail View</div>
-            <div class="small" id="detailTitle">Click a KPI card to filter this list</div>
-          </div>
-          <div id="detailList"></div>
-        </div>
-        <div id="burnBreakdownPanel" style="display:none;margin-top:14px"></div>
-      </div>
 
-      <!-- Projected Scenario card — only visible for 14/30/60 day KPIs -->
-      <div id="projScenarioCol" style="display:none">
-        <div class="panel" style="border-color:#2d1f4e">
-          <div class="section-header">
-            <div class="section-title" style="color:#c4b5fd">With Projections</div>
-            <div class="small" id="projScenarioTitle" style="color:#a78bfa">Projected scenario</div>
-          </div>
-          <div id="projScenarioList"></div>
+    <!-- Projected Scenario card — only visible for 14/30/60 day KPIs -->
+    <div id="projScenarioCol" style="display:none;margin-bottom:10px">
+      <div class="panel" style="border-color:#2d1f4e">
+        <div class="section-header">
+          <div class="section-title" style="color:#c4b5fd">With Projections</div>
+          <div class="small" id="projScenarioTitle" style="color:#a78bfa">Projected scenario</div>
         </div>
+        <div id="projScenarioList"></div>
       </div>
-
-      <!-- Account Snapshot — hidden when net14/30/60 active to give room -->
-      <div id="accountSnapshotCol">
-        <div class="panel">
-          <div class="section-header">
-            <div class="section-title">Account Snapshot</div>
-            <button class="btn btn-primary" onclick="toggleForm('balanceEditorWrap')">Update Account Balances</button>
-          </div>
-          <div id="balanceEditorWrap" class="form-wrap">
-            <div class="balance-grid">
-              <div class="form-group">
-                <label class="form-label">Checking Balance</label>
-                <input id="balChecking" class="form-input" type="number">
-              </div>
-              <div class="form-group">
-                <label class="form-label">CC Balance</label>
-                <input id="balCC" class="form-input" type="number">
-              </div>
-              <div class="form-group">
-                <label class="form-label">LOC Balance</label>
-                <input id="balLOC" class="form-input" type="number">
-              </div>
-            </div>
-            <div class="action-bar">
-              <button class="btn btn-primary" onclick="saveBalanceUpdate()">Save Balances</button>
-            </div>
-          </div>
-          <div id="accountList"></div>
-        </div>
-        <div class="panel">
-          <div class="section-header">
-            <div class="section-title">Balance History</div>
-            <div class="small" id="historyCount"></div>
-          </div>
-          <div id="balanceHistoryList"></div>
-        </div>
-      </div><!-- end accountSnapshotCol -->
     </div>
+
+    <!-- Account Snapshot — single home for ALL balances, one update point -->
+    <div id="accountSnapshotCol">
+      <div class="panel">
+        <div class="section-header">
+          <div class="section-title">Account Snapshot</div>
+          <button class="btn btn-primary" onclick="toggleForm('balanceEditorWrap')">Update Account Balances</button>
+        </div>
+        <div id="balanceEditorWrap" class="form-wrap">
+          <div id="balanceEditorGrid" class="balance-grid"></div>
+          <div class="action-bar">
+            <button class="btn btn-primary" onclick="saveBalanceUpdate()">Save Balances</button>
+            <button class="btn" onclick="toggleForm('balanceEditorWrap')">Cancel</button>
+          </div>
+        </div>
+        <div id="accountList"></div>
+      </div>
+    </div>
+
+    <!-- Hidden stubs kept so legacy render code doesn't error -->
+    <div id="detailList" style="display:none"></div>
+    <div id="detailTitle" style="display:none"></div>
+    <div id="balanceHistoryList" style="display:none"></div>
+    <div id="historyCount" style="display:none"></div>
+    <div id="changeWhyStrip" style="display:none"></div>
+    <div id="burnBreakdownPanel" style="display:none"></div>
   </section>
 
   <section id="tab-profit" class="hidden">
@@ -800,7 +779,10 @@ h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:5px}
         <div class="tax-section">
           <div class="tax-section-title">🏛 GST</div>
           <div class="form-group"><label class="form-label">GST Owing</label><input id="taxGstOwing" class="form-input" type="number" placeholder="0" oninput="renderTaxTab()"></div>
-          <div class="form-group"><label class="form-label">GST Account Balance</label><input id="taxGstAccount" class="form-input" type="number" placeholder="0" oninput="renderTaxTab()"></div>
+          <div class="form-group">
+            <label class="form-label">GST Account Balance <span style="color:var(--muted2);font-weight:400;font-size:11px">· edit in Account Snapshot ↑</span></label>
+            <input id="taxGstAccount" class="form-input" type="number" placeholder="0" readonly style="background:var(--bg);color:var(--muted);cursor:not-allowed">
+          </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <button class="transfer-btn gst" onclick="transferToGST()" id="btnTransferGST">Transfer from Checking → GST</button>
             <button class="transfer-btn" onclick="undoTransfer('gst')" id="btnUndoGST" style="display:none;background:#3f1f1f;border:1px solid #ef4444;color:#fca5a5">↩ Undo</button>
@@ -833,7 +815,10 @@ h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:5px}
         <div class="tax-section">
           <div class="tax-section-title">👷 Payroll Tax</div>
           <div class="form-group"><label class="form-label">Payroll Tax Owing</label><input id="taxPayOwing" class="form-input" type="number" placeholder="0" oninput="renderTaxTab()"></div>
-          <div class="form-group"><label class="form-label">Payroll Account Balance</label><input id="taxPayAccount" class="form-input" type="number" placeholder="0" oninput="renderTaxTab()"></div>
+          <div class="form-group">
+            <label class="form-label">Payroll Account Balance <span style="color:var(--muted2);font-weight:400;font-size:11px">· edit in Account Snapshot ↑</span></label>
+            <input id="taxPayAccount" class="form-input" type="number" placeholder="0" readonly style="background:var(--bg);color:var(--muted);cursor:not-allowed">
+          </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <button class="transfer-btn payroll" onclick="transferToPayroll()" id="btnTransferPayroll">Transfer from Checking → Payroll</button>
             <button class="transfer-btn" onclick="undoTransfer('payroll')" id="btnUndoPayroll" style="display:none;background:#3f1f1f;border:1px solid #ef4444;color:#fca5a5">↩ Undo</button>
@@ -849,12 +834,12 @@ h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:5px}
         <div class="tax-grid">
           <div>
             <div class="form-group">
-              <label class="form-label">Overhead Reserve Balance</label>
+              <label class="form-label">Overhead Reserve Balance <span style="color:var(--muted2);font-weight:400;font-size:11px">· edit in Account Snapshot ↑</span></label>
               <div style="display:flex;gap:8px">
-                <input id="overheadReserveBalance" class="form-input" type="number" placeholder="0" oninput="saveOverheadReserve();renderOverheadReserve()">
+                <input id="overheadReserveBalance" class="form-input" type="number" placeholder="0" readonly style="background:var(--bg);color:var(--muted);cursor:not-allowed">
                 <button class="btn" onclick="logOverheadTransfer()" style="white-space:nowrap;background:#713f12;border:1px solid #eab308;color:#fde68a">✓ Log $<span id="overheadTargetBtn">1400</span></button>
               </div>
-              <div style="font-size:11px;color:var(--muted2);margin-top:4px">Override balance directly, or hit Log each month after you transfer</div>
+              <div style="font-size:11px;color:var(--muted2);margin-top:4px">Log button adds a monthly transfer; override the balance directly in Account Snapshot</div>
             </div>
             <div id="overheadLastTransfer" style="font-size:12px;color:var(--muted);margin-top:4px"></div>
           </div>
@@ -893,16 +878,16 @@ h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:5px}
               <div style="font-size:11px;color:var(--muted2);margin-top:4px">Default $530 · bump to $1,000 starting Jan 2027</div>
             </div>
             <div class="form-group">
-              <label class="form-label">Corp Tax Account Balance</label>
+              <label class="form-label">Corp Tax Account Balance <span style="color:var(--muted2);font-weight:400;font-size:11px">· edit in Account Snapshot ↑</span></label>
               <div style="display:flex;gap:8px">
-                <input id="corpTaxAccount" class="form-input" type="number" placeholder="0" oninput="saveCorpTax();renderCorpTax()">
+                <input id="corpTaxAccount" class="form-input" type="number" placeholder="0" readonly style="background:var(--bg);color:var(--muted);cursor:not-allowed">
                 <button class="btn" onclick="logCorpTaxPayment()" style="white-space:nowrap">✓ Log $<span id="corpLogBtnAmount">530</span></button>
               </div>
               <div style="display:flex;gap:6px;margin-top:6px">
                 <button class="btn" onclick="toggleCorpHistory()" style="padding:6px 10px;font-size:12px">📜 Edit History</button>
               </div>
               <div id="corpHistoryPanel" style="display:none;margin-top:10px;padding:10px;background:var(--bg);border:1px solid var(--border);border-radius:6px"></div>
-              <div style="font-size:11px;color:var(--muted2);margin-top:4px">Override balance, or hit Log each month after you transfer</div>
+              <div style="font-size:11px;color:var(--muted2);margin-top:4px">Log button records a monthly prepayment; edit balance directly in Account Snapshot</div>
             </div>
             <div id="corpTaxLastPaid" style="font-size:12px;color:var(--muted);margin-top:4px"></div>
           </div>
@@ -1155,13 +1140,16 @@ async function forceSaveOverride(){
 const importedData = {
   snapshotDate: new Date().toISOString().slice(0,10),
   accounts: [
-    {id:'a1',name:'Checkings Balance',balance:0,updated:''},
-    {id:'a2',name:'CC Balance',balance:0,updated:''},
-    {id:'a3',name:'LOC Balance',balance:0,updated:''},
-    {id:'a4',name:'Net Position',balance:0,updated:''},
-    {id:'a5',name:'GST Account',balance:0,updated:''},
-    {id:'a6',name:'Payroll Account',balance:0,updated:''},
-    {id:'a7',name:'Overhead Reserve',balance:0,updated:''}
+    {id:'a1', name:'Checkings Balance', accountNumber:'7929', category:'operating', balance:0, updated:''},
+    {id:'a2', name:'CC Balance',        accountNumber:'3952', category:'debt',      balance:0, updated:''},
+    {id:'a3', name:'LOC Balance',       accountNumber:'6001', category:'debt',      balance:0, updated:''},
+    {id:'a4', name:'Net Position',                             category:'derived',   balance:0, updated:''},
+    {id:'a5', name:'GST Account',       accountNumber:'7960', category:'locked',    balance:0, updated:''},
+    {id:'a6', name:'Payroll Account',   accountNumber:'8513', category:'locked',    balance:0, updated:''},
+    {id:'a7', name:'Overhead Reserve',  accountNumber:'3034', category:'reserve',   balance:0, updated:''},
+    {id:'a8', name:'Materials',         accountNumber:'1160', category:'locked',    balance:0, updated:''},
+    {id:'a9', name:'Profit',            accountNumber:'3932', category:'reserve',   balance:0, updated:''},
+    {id:'a10',name:'Corporate Tax',     accountNumber:'3924', category:'locked',    balance:0, updated:''}
   ],
   balanceHistory: [],
   notes: [],
@@ -1310,6 +1298,32 @@ function load(){
   if(!state.accounts.find(a=>a.id==='a5')) state.accounts.push({id:'a5',name:'GST Account',balance:0,updated:state.snapshotDate});
   if(!state.accounts.find(a=>a.id==='a6')) state.accounts.push({id:'a6',name:'Payroll Account',balance:0,updated:state.snapshotDate});
   if(!state.accounts.find(a=>a.id==='a7')) state.accounts.push({id:'a7',name:'Overhead Reserve',balance:0,updated:state.snapshotDate});
+  if(!state.accounts.find(a=>a.id==='a8')) state.accounts.push({id:'a8',name:'Materials',balance:0,updated:state.snapshotDate});
+  if(!state.accounts.find(a=>a.id==='a9')) state.accounts.push({id:'a9',name:'Profit',balance:0,updated:state.snapshotDate});
+  if(!state.accounts.find(a=>a.id==='a10')){
+    // Migrate existing Corp Tax account balance (used to live in state.tax.corpTaxAccount)
+    const existingCorp = Number(state.tax?.corpTaxAccount || 0);
+    state.accounts.push({id:'a10',name:'Corporate Tax',balance:existingCorp,updated:state.snapshotDate});
+  }
+  // Backfill account metadata (accountNumber + category) on older saved states
+  const META = {
+    a1:{accountNumber:'7929',category:'operating'},
+    a2:{accountNumber:'3952',category:'debt'},
+    a3:{accountNumber:'6001',category:'debt'},
+    a4:{category:'derived'},
+    a5:{accountNumber:'7960',category:'locked'},
+    a6:{accountNumber:'8513',category:'locked'},
+    a7:{accountNumber:'3034',category:'reserve'},
+    a8:{accountNumber:'1160',category:'locked'},
+    a9:{accountNumber:'3932',category:'reserve'},
+    a10:{accountNumber:'3924',category:'locked'}
+  };
+  state.accounts.forEach(a=>{
+    const m = META[a.id];
+    if(!m) return;
+    if(m.accountNumber && !a.accountNumber) a.accountNumber = m.accountNumber;
+    if(m.category && !a.category) a.category = m.category;
+  });
   state.bills.forEach(b=>{ if(!b.paidDates) b.paidDates = []; });
   syncPayrollRemittanceBill();
 }
@@ -1429,14 +1443,15 @@ function toggleCollapse(key){
 function restoreCollapseState(){
   document.querySelectorAll('[data-collapse-key]').forEach(el => {
     const key = el.getAttribute('data-collapse-key');
-    let saved = '0';
-    try { saved = localStorage.getItem('ca7742_collapse_' + key) || '0'; } catch(e){}
-    if(saved === '1'){
-      const body = document.getElementById('collapse-body-' + key);
-      const chev = document.getElementById('collapse-chev-' + key);
-      if(body) body.classList.add('collapsed');
-      if(chev) chev.classList.add('collapsed');
-    }
+    const defaultCollapsed = el.getAttribute('data-collapse-default') === '1';
+    let saved = null;
+    try { saved = localStorage.getItem('ca7742_collapse_' + key); } catch(e){}
+    // If never set, use the default; otherwise use saved
+    const shouldCollapse = saved === null ? defaultCollapsed : saved === '1';
+    const body = document.getElementById('collapse-body-' + key);
+    const chev = document.getElementById('collapse-chev-' + key);
+    if(body) body.classList.toggle('collapsed', shouldCollapse);
+    if(chev) chev.classList.toggle('collapsed', shouldCollapse);
   });
 }
 // Helper to render a section-header that toggles its body
@@ -2628,6 +2643,8 @@ function renderDaily(){
 
 function renderDashboard(){
   renderAtAGlance(); // paint At A Glance low-points card first
+  // Apply saved/default collapse state for any sections with data-collapse-key
+  restoreCollapseState();
   const c = compute(currentHorizon);
   const c14 = compute(14);
   const c30 = compute(30);
@@ -2697,46 +2714,62 @@ function renderDashboard(){
   }).join('');
  
 
-  const check = state.accounts.find(a=>a.name.toLowerCase().includes('checking'));
-  const cc = state.accounts.find(a=>a.name.toLowerCase().includes('cc balance'));
-  const loc = state.accounts.find(a=>a.name.toLowerCase().includes('loc balance'));
-  const net = state.accounts.find(a=>a.name.toLowerCase().includes('net position'));
-  const allAccounts = [check,cc,loc,net].filter(Boolean);
-  // Tax/Payroll/Corp Tax accounts live only on the Tax tab — not duplicated here
-  document.getElementById('accountList').innerHTML = allAccounts.map(a=>`
-    <div class="item-row">
-      <div><strong>${a.name}</strong><div class="small">${a.updated ? 'Updated ' + fmtDate(a.updated) : ''}</div></div>
-      <div class="${a.balance>=0?'money-in':'money-out'}">${money(a.balance)}</div>
-    </div>
-  `).join('');
-
-  document.getElementById('historyCount').textContent = `${state.balanceHistory.length} updates`;
-  document.getElementById('balanceHistoryList').innerHTML = state.balanceHistory.length ? state.balanceHistory.slice(0,8).map(h=>`
-    <div class="item-row">
-      <div><strong>${h.accountName}</strong><div class="small">${fmtDate(h.date)}</div></div>
-      <div class="small">${money2(h.oldBalance)} → ${money2(h.newBalance)}</div>
-    </div>
-  `).join('') : `<div class="empty-state">No balance updates yet</div>`;
-
-  document.getElementById('balChecking').value = check?.balance ?? '';
-  document.getElementById('balCC').value = cc?.balance ?? '';
-  document.getElementById('balLOC').value = loc?.balance ?? '';
-
-  document.getElementById('changeWhyStrip').textContent = 'Why this matters: ' + (
-    activeDetailFilter==='tac' ? 'True Available Cash = Checking minus GST shortfall, Payroll shortfall, and Projected Obligations. This is what you can actually spend.'
-    : activeDetailFilter==='cash' ? 'Current filter shows account balances so you can confirm the top-level picture is still honest.'
-    : activeDetailFilter==='cashH' ? `Current filter shows only active expected cash inside the next 30 days so you know what still needs to land.`
-    : activeDetailFilter==='billsH' ? `Current filter shows only unpaid bills due inside the next 30 days so you know what still needs to go out.`
-    : activeDetailFilter==='netH' ? `Current filter shows the running forecast for the next 30 days so you can see exactly when things get tight.`
-    : activeDetailFilter==='net14' ? 'Projected TAC in 14 days = True Available Cash today + cash in − bills out over the next 14 days. This is your real spendable position forward.'
-    : activeDetailFilter==='net30' ? 'Projected TAC in 30 days = True Available Cash today + cash in − bills out over the next 30 days.'
-    : activeDetailFilter==='net60' ? 'Projected TAC in 60 days = True Available Cash today + cash in − bills out over the next 60 days.'
-    : activeDetailFilter==='runway' ? 'Runway shows your checking balance divided by burn at every time horizon — daily, weekly, monthly, and yearly — so you can see exactly how long your cash lasts at each rate.'
-    : 'Monthly burn converts recurring bills into a monthly equivalent so you can understand your true carrying cost.'
-  );
-
+  renderAccountSnapshot();
+  renderBalanceEditor();
   renderTasks();
-  renderDetailView();
+}
+
+// ─── ACCOUNT SNAPSHOT — all bank accounts in one place ───────────────────────
+const CATEGORY_LABELS = {
+  operating: '💵 Operating',
+  reserve:   '💰 Reserves (set aside)',
+  locked:    '🔒 Locked (not your cash)',
+  debt:      '💳 Debt',
+  derived:   '📊 Net'
+};
+const CATEGORY_ORDER = ['operating','reserve','locked','debt','derived'];
+
+function renderAccountSnapshot(){
+  const listEl = document.getElementById('accountList');
+  if(!listEl) return;
+  const groups = {};
+  CATEGORY_ORDER.forEach(c => groups[c] = []);
+  state.accounts.forEach(a => {
+    const cat = a.category || 'operating';
+    if(!groups[cat]) groups[cat] = [];
+    groups[cat].push(a);
+  });
+  let html = '';
+  CATEGORY_ORDER.forEach(cat => {
+    const accts = groups[cat];
+    if(!accts.length) return;
+    html += `<div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:12px 0 4px 0;padding-top:${html?'8px':'0'};${html?'border-top:1px solid var(--border)':''}">${CATEGORY_LABELS[cat]}</div>`;
+    accts.forEach(a => {
+      const sub = a.accountNumber ? `#${a.accountNumber}` : (cat==='derived' ? 'Auto-calculated' : '');
+      const updatedTxt = a.updated ? ' · Updated ' + fmtDate(a.updated) : '';
+      const amtCls = cat==='debt' ? (a.balance<=0 ? 'money-in' : 'money-out') : (a.balance>=0 ? 'money-in' : 'money-out');
+      html += `
+        <div class="item-row">
+          <div><strong>${a.name}</strong><div class="small">${sub}${updatedTxt}</div></div>
+          <div class="${amtCls}">${money(a.balance)}</div>
+        </div>`;
+    });
+  });
+  listEl.innerHTML = html;
+}
+
+function renderBalanceEditor(){
+  const grid = document.getElementById('balanceEditorGrid');
+  if(!grid) return;
+  const editable = state.accounts.filter(a => (a.category || 'operating') !== 'derived');
+  grid.innerHTML = editable.map(a => {
+    const labelExtra = a.accountNumber ? ` <span style="color:var(--muted);font-weight:400">(#${a.accountNumber})</span>` : '';
+    return `
+      <div class="form-group">
+        <label class="form-label">${a.name}${labelExtra}</label>
+        <input id="balEdit-${a.id}" class="form-input" type="number" value="${a.balance ?? ''}">
+      </div>`;
+  }).join('');
 }
 function renderDetailView(){
   let rows = [], title='';
@@ -3377,23 +3410,41 @@ function renderForecast(){
   `).join('');
 }
 function saveBalanceUpdate(){
+  // Snapshot state for Undo BEFORE any changes
+  pushUndoSnapshot('Account balance update');
+
   const date = state.snapshotDate;
-  const mapping = [
-    ['Checkings Balance','balChecking'],
-    ['CC Balance','balCC'],
-    ['LOC Balance','balLOC']
-  ];
-  mapping.forEach(([name,inputId])=>{
-    const acct = state.accounts.find(a=>a.name===name);
-    const newVal = Number(document.getElementById(inputId).value||0);
-    if(acct && acct.balance !== newVal){
-      state.balanceHistory.unshift({id:makeId(),accountName:acct.name,oldBalance:acct.balance,newBalance:newVal,date});
-      acct.balance = newVal;
-      acct.updated = date;
+  let changed = 0;
+  state.accounts.forEach(a => {
+    if((a.category || 'operating') === 'derived') return;
+    const input = document.getElementById('balEdit-' + a.id);
+    if(!input) return;
+    const raw = input.value;
+    if(raw === '' || raw === null || raw === undefined) return; // skip blanks
+    const newVal = Number(raw);
+    if(Number.isFinite(newVal) && a.balance !== newVal){
+      state.balanceHistory.unshift({id:makeId(),accountName:a.name,oldBalance:a.balance,newBalance:newVal,date});
+      a.balance = newVal;
+      a.updated = date;
+      changed++;
     }
   });
   recomputeNetPosition(date);
-  save('Cash Received'); forceRefresh();
+
+  // Sync Corp Tax account balance back into state.tax for legacy renderers
+  const corpAcct = state.accounts.find(a=>a.id==='a10');
+  if(corpAcct && state.tax){ state.tax.corpTaxAccount = corpAcct.balance; }
+  // Sync GST / Payroll account balances back to state.tax (single-direction mirror)
+  const gstAcct = state.accounts.find(a=>a.id==='a5');
+  const payAcct = state.accounts.find(a=>a.id==='a6');
+  if(gstAcct && state.tax) state.tax.gstAccount = gstAcct.balance;
+  if(payAcct && state.tax) state.tax.payAccount = payAcct.balance;
+
+  save('Account Balances Updated');
+  showUndoToast(changed ? `✓ Updated ${changed} account${changed>1?'s':''}` : 'No changes');
+  // Close the editor
+  document.getElementById('balanceEditorWrap')?.classList.remove('open');
+  forceRefresh();
 }
 
 
@@ -3401,7 +3452,9 @@ function saveBalanceUpdate(){
 // ─── CORPORATE TAX ───────────────────────────────────────────────────────────
 function saveCorpTax(){
   const t = taxState();
-  t.corpTaxAccount = Number(document.getElementById('corpTaxAccount')?.value||0);
+  // corpTaxAccount balance now lives in state.accounts[a10] — read from there, not the input
+  const corpAcct = state.accounts.find(a=>a.id==='a10');
+  if(corpAcct) t.corpTaxAccount = corpAcct.balance;
   t.corpRevenue    = Number(document.getElementById('corpRevenue')?.value||0);
   t.corpCOGS       = Number(document.getElementById('corpCOGS')?.value||0);
   t.corpYtdPayroll = Number(document.getElementById('corpYtdPayroll')?.value||0);
@@ -3608,28 +3661,30 @@ function renderRaiseReadiness(){
     </div>`;
 }
 function logCorpTaxPayment(){
+  pushUndoSnapshot('Corp Tax payment log');
   const t = taxState();
   if(!t.corpTaxPayments) t.corpTaxPayments = [];
   const amount = Number(settings.corpTaxPrepaymentAmount || 530);
   const now = new Date().toISOString();
   t.corpTaxPayments.push({ date: now, amount });
-  // Payment goes to CRA → depletes the corp tax savings (NOT a gain)
-  t.corpTaxAccount = Math.max(0, (t.corpTaxAccount||0) - amount);
+  // Payment goes to CRA → depletes the Corp Tax account (a10)
+  const corpAcct = state.accounts.find(a=>a.id==='a10');
+  if(corpAcct){
+    const old = corpAcct.balance;
+    corpAcct.balance = Math.max(0, (corpAcct.balance||0) - amount);
+    corpAcct.updated = state.snapshotDate;
+    state.balanceHistory.unshift({id:makeId(),accountName:corpAcct.name,oldBalance:old,newBalance:corpAcct.balance,date:state.snapshotDate});
+    t.corpTaxAccount = corpAcct.balance; // keep mirror in sync
+  }
   save('Corp Tax Payment Logged');
   syncTaxInputs();
-  showToast(`✓ ${money2(amount)} corporate tax payment logged`);
+  showUndoToast(`✓ ${money2(amount)} corporate tax payment logged`);
 }
 
 // ─── OVERHEAD RESERVE ─────────────────────────────────────────────────────────
 function saveOverheadReserve(){
-  let reserve = state.accounts.find(a=>a.id==='a7');
-  if(!reserve){
-    reserve = {id:'a7',name:'Overhead Reserve',balance:0,updated:state.snapshotDate};
-    state.accounts.push(reserve);
-  }
-  reserve.balance = Number(document.getElementById('overheadReserveBalance').value||0);
-  reserve.updated = state.snapshotDate;
-  save('Overhead Reserve Balance Updated');
+  // Overhead Reserve balance is now edited only via Account Snapshot.
+  // This stub stays for legacy callers; it no longer writes anything itself.
 }
 function saveOverheadTarget(){
   const v = Number(document.getElementById('overheadMonthlyTarget').value||0);
@@ -3638,6 +3693,7 @@ function saveOverheadTarget(){
   save('Overhead Reserve Target Updated');
 }
 function logOverheadTransfer(){
+  pushUndoSnapshot('Overhead Reserve transfer');
   const t = taxState();
   if(!t.overheadTransfers) t.overheadTransfers = [];
   const amount = Number(settings.overheadMonthlyTarget||1400);
@@ -3657,7 +3713,7 @@ function logOverheadTransfer(){
   }
   save('Overhead Reserve Transfer Logged');
   syncTaxInputs();
-  showToast(`✓ ${money2(amount)} transferred to Overhead Reserve`);
+  showUndoToast(`✓ ${money2(amount)} transferred to Overhead Reserve`);
 }
 function renderOverheadReserve(){
   const el = document.getElementById('overheadReserveResult'); if(!el) return;
@@ -3718,7 +3774,9 @@ function renderOverheadReserve(){
 function renderCorpTax(){
   const el = document.getElementById('corpTaxResult'); if(!el) return;
   const t = taxState();
-  const corpAcct = Number(document.getElementById('corpTaxAccount')?.value||0);
+  // Balance comes from state.accounts (single source), not the read-only input
+  const corpAcctObj = state.accounts.find(a=>a.id==='a10');
+  const corpAcct = corpAcctObj ? Number(corpAcctObj.balance||0) : 0;
   const owing    = Number(document.getElementById('corpOwingManual')?.value||t.corpOwingManual||0);
 
   const payments = t.corpTaxPayments||[];
@@ -3799,19 +3857,24 @@ function saveGstPrepayAmount(){
   save('GST Prepay Amount Updated');
 }
 function logGSTprepayment(){
+  pushUndoSnapshot('GST prepayment log');
   const t = taxState();
   if(!t.gstPrepayments) t.gstPrepayments = [];
   const amount = Number(settings.gstPrepaymentAmount || 865);
   const now = new Date().toISOString();
   t.gstPrepayments.push({ date: now, amount });
-  // Payment goes to CRA → depletes the GST account balance (NOT the owing total, which is YTD)
-  t.gstAccount = Math.max(0, (t.gstAccount||0) - amount);
-  // Also decrement the shared bank account (a5) since GST+Corp mix in one bank
+  // Payment goes to CRA → depletes the GST account (a5)
   const a5 = state.accounts.find(a=>a.id==='a5');
-  if(a5){ a5.balance = Math.max(0, a5.balance - amount); a5.updated = state.snapshotDate; }
+  if(a5){
+    const old = a5.balance;
+    a5.balance = Math.max(0, a5.balance - amount);
+    a5.updated = state.snapshotDate;
+    state.balanceHistory.unshift({id:makeId(),accountName:a5.name,oldBalance:old,newBalance:a5.balance,date:state.snapshotDate});
+    t.gstAccount = a5.balance; // keep mirror in sync
+  }
   save('GST Prepayment Logged');
   syncTaxInputs();
-  showToast(`✓ ${money2(amount)} GST prepayment logged`);
+  showUndoToast(`✓ ${money2(amount)} GST prepayment logged`);
 }
 function overrideGstPaidToDate(){
   const t = taxState();
@@ -3988,6 +4051,13 @@ function syncTaxInputs(){
   const t = taxState();
   if(!t.gstManualOverride) t.gstOwing = calcGSTOwingFromCashIns();
   if(!t.payManualOverride) t.payOwing = autoCalcPayrollOwing();
+  // Pull account balances from single source: state.accounts
+  const gstAcct = state.accounts.find(a=>a.id==='a5');
+  const payAcct = state.accounts.find(a=>a.id==='a6');
+  const corpAcct = state.accounts.find(a=>a.id==='a10');
+  if(gstAcct) t.gstAccount = gstAcct.balance;
+  if(payAcct) t.payAccount = payAcct.balance;
+  if(corpAcct) t.corpTaxAccount = corpAcct.balance;
   document.getElementById('taxGstOwing').value = t.gstOwing.toFixed(2);
   document.getElementById('taxGstAccount').value = t.gstAccount || '';
   document.getElementById('taxPayOwing').value = t.payOwing.toFixed(2);
@@ -4026,14 +4096,21 @@ function syncTaxInputs(){
 function renderTaxTab(){
   const t = taxState();
   t.gstOwing = Number(document.getElementById('taxGstOwing').value||0);
-  t.gstAccount = Number(document.getElementById('taxGstAccount').value||0);
   t.payOwing = Number(document.getElementById('taxPayOwing').value||0);
-  t.payAccount = Number(document.getElementById('taxPayAccount').value||0);
-  // Sync to account objects for display
+  // Balances are read from state.accounts (single source of truth)
   const gstAcct = state.accounts.find(a=>a.id==='a5');
   const payAcct = state.accounts.find(a=>a.id==='a6');
-  if(gstAcct) gstAcct.balance = t.gstAccount;
-  if(payAcct) payAcct.balance = t.payAccount;
+  const corpAcct = state.accounts.find(a=>a.id==='a10');
+  t.gstAccount = gstAcct ? gstAcct.balance : 0;
+  t.payAccount = payAcct ? payAcct.balance : 0;
+  t.corpTaxAccount = corpAcct ? corpAcct.balance : 0;
+  // Reflect read-only displays
+  const gstInp = document.getElementById('taxGstAccount');
+  const payInp = document.getElementById('taxPayAccount');
+  const corpInp = document.getElementById('corpTaxAccount');
+  if(gstInp) gstInp.value = t.gstAccount || '';
+  if(payInp) payInp.value = t.payAccount || '';
+  if(corpInp) corpInp.value = t.corpTaxAccount || '';
 
   const gstShort = gstShortfall();
   const payShort = payShortfall();
@@ -4359,9 +4436,55 @@ function render(){
 }
 function showToast(msg){
   const t = document.getElementById('aiToast');
+  if(!t) return;
   t.textContent = msg;
+  // Clear any inline HTML from undo toast
+  t.onclick = null;
+  t.style.cursor = '';
   t.classList.add('show');
-  setTimeout(()=>t.classList.remove('show'), 3000);
+  clearTimeout(t._dismissTimer);
+  t._dismissTimer = setTimeout(()=>t.classList.remove('show'), 3000);
+}
+
+// ─── UNDO SYSTEM ──────────────────────────────────────────────────────────────
+// Single-level undo. Snapshot state BEFORE a change, surface a toast with an
+// Undo button for ~8s. Clicking Undo restores the snapshot.
+let undoSnapshot = null; // { state: deep copy, label: string, taken: ISO }
+
+function pushUndoSnapshot(label){
+  try {
+    undoSnapshot = {
+      label: label || 'Last change',
+      taken: new Date().toISOString(),
+      state: JSON.parse(JSON.stringify(state))
+    };
+  } catch(e){ undoSnapshot = null; }
+}
+
+function showUndoToast(msg){
+  const t = document.getElementById('aiToast');
+  if(!t) return;
+  t.innerHTML = `<span>${msg}</span> <span id="undoBtn" style="margin-left:14px;padding:4px 10px;background:#2563eb;color:#fff;border-radius:5px;cursor:pointer;font-weight:700">↩ Undo</span>`;
+  const btn = t.querySelector('#undoBtn');
+  if(btn) btn.onclick = (ev)=>{ ev.stopPropagation(); doUndo(); };
+  t.classList.add('show');
+  clearTimeout(t._dismissTimer);
+  t._dismissTimer = setTimeout(()=>{
+    t.classList.remove('show');
+    t.innerHTML = '';
+  }, 8000);
+}
+
+function doUndo(){
+  if(!undoSnapshot){ showToast('Nothing to undo'); return; }
+  const label = undoSnapshot.label;
+  try {
+    state = JSON.parse(JSON.stringify(undoSnapshot.state));
+  } catch(e){ showToast('Undo failed'); return; }
+  undoSnapshot = null;
+  save('Undo: ' + label);
+  forceRefresh();
+  showToast('↩ Undone: ' + label);
 }
 
 function exportAIAnalysis(){
