@@ -1,0 +1,57 @@
+name: Auto-bump version
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ca-7742.html'
+
+jobs:
+  bump:
+    # Skip when the bot itself pushed, or when commit message explicitly says skip
+    if: github.actor != 'github-actions[bot]' && !contains(github.event.head_commit.message, '[skip bump]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 1
+
+      - name: Bump version in ca-7742.html
+        run: |
+          # Pull current version from the JS state object (source of truth)
+          current=$(grep -oP "version: '\K[0-9]+" ca-7742.html | head -1)
+          if [ -z "$current" ]; then
+            echo "Could not find version field — aborting"
+            exit 1
+          fi
+          next=$((current + 1))
+          echo "Bumping v${current} → v${next}"
+
+          # Replace all three occurrences:
+          # 1. Footer-style  "v12 · TUC Cash Command Center"
+          sed -i "s/v${current} · TUC Cash Command Center/v${next} · TUC Cash Command Center/g" ca-7742.html
+          # 2. Header title span  >v12<
+          sed -i "s/>v${current}</>v${next}</g" ca-7742.html
+          # 3. JS state object  version: '12'
+          sed -i "s/version: '${current}'/version: '${next}'/g" ca-7742.html
+
+          # Verify replacement happened
+          new=$(grep -oP "version: '\K[0-9]+" ca-7742.html | head -1)
+          if [ "$new" != "$next" ]; then
+            echo "Replacement failed — version is still ${new}"
+            exit 1
+          fi
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ca-7742.html
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+          git commit -m "chore: auto-bump version [skip bump]"
+          git push
