@@ -224,7 +224,7 @@ h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:5px}
     <button class="btn btn-primary" onclick="checkPassword()" style="width:100%;padding:14px;font-size:15px">Unlock</button>
     <div id="lockError" style="color:var(--red);font-size:13px;margin-top:12px;min-height:18px"></div>
   </div>
-  <div style="font-size:11px;color:#333">v13 · TUC Cash Command Center</div>
+  <div style="font-size:11px;color:#333">v14 · TUC Cash Command Center</div>
 </div>
 
 <div id="copyModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9000;padding:20px;overflow-y:auto">
@@ -329,7 +329,7 @@ h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:5px}
   <header style="margin-bottom:14px;border-bottom:2px solid var(--border);padding-bottom:14px">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
       <div>
-        <h1 style="cursor:pointer" onclick="goHome()">Cash Control Dashboard <span style="font-size:16px;font-weight:400;color:#555">v13</span></h1>
+        <h1 style="cursor:pointer" onclick="goHome()">Cash Control Dashboard <span style="font-size:16px;font-weight:400;color:#555">v14</span></h1>
         <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">
           <div class="subtitle">The Upper Cabinet Ltd</div>
           <span class="badge status-monthly" id="updateDateBadge">Updated: --</span>
@@ -4568,7 +4568,7 @@ function saveSettingsFromModal(){
 }
 function exportAllData(){
   const backup = {
-    version: '13',
+    version: '14',
     exportedAt: new Date().toISOString(),
     state: {
       ...state,
