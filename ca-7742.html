@@ -391,6 +391,9 @@ h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:5px}
   </div>
 
   <section id="tab-dashboard">
+    <!-- Operating Cash Target — small sticky panel -->
+    <div class="panel" id="operatingTargetPanel" style="margin-bottom:10px;padding:12px;border-color:#2d3a5f;background:#0f1a2a"></div>
+
     <!-- At A Glance low-points card — collapsed by default -->
     <div class="panel" id="atAGlancePanel" style="margin-bottom:10px;border-color:#1e3a5f">
       <div class="section-header collapse-head" data-collapse-key="atGlance" data-collapse-default="1" onclick="toggleCollapse('atGlance')" style="margin-bottom:10px">
@@ -779,10 +782,7 @@ h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:5px}
         <div class="tax-section">
           <div class="tax-section-title">🏛 GST</div>
           <div class="form-group"><label class="form-label">GST Owing</label><input id="taxGstOwing" class="form-input" type="number" placeholder="0" oninput="renderTaxTab()"></div>
-          <div class="form-group">
-            <label class="form-label">GST Account Balance <span style="color:var(--muted2);font-weight:400;font-size:11px">· edit in Account Snapshot ↑</span></label>
-            <input id="taxGstAccount" class="form-input" type="number" placeholder="0" readonly style="background:var(--bg);color:var(--muted);cursor:not-allowed">
-          </div>
+          <input id="taxGstAccount" type="hidden">
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <button class="transfer-btn gst" onclick="transferToGST()" id="btnTransferGST">Transfer from Checking → GST</button>
             <button class="transfer-btn" onclick="undoTransfer('gst')" id="btnUndoGST" style="display:none;background:#3f1f1f;border:1px solid #ef4444;color:#fca5a5">↩ Undo</button>
@@ -815,10 +815,7 @@ h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:5px}
         <div class="tax-section">
           <div class="tax-section-title">👷 Payroll Tax</div>
           <div class="form-group"><label class="form-label">Payroll Tax Owing</label><input id="taxPayOwing" class="form-input" type="number" placeholder="0" oninput="renderTaxTab()"></div>
-          <div class="form-group">
-            <label class="form-label">Payroll Account Balance <span style="color:var(--muted2);font-weight:400;font-size:11px">· edit in Account Snapshot ↑</span></label>
-            <input id="taxPayAccount" class="form-input" type="number" placeholder="0" readonly style="background:var(--bg);color:var(--muted);cursor:not-allowed">
-          </div>
+          <input id="taxPayAccount" type="hidden">
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <button class="transfer-btn payroll" onclick="transferToPayroll()" id="btnTransferPayroll">Transfer from Checking → Payroll</button>
             <button class="transfer-btn" onclick="undoTransfer('payroll')" id="btnUndoPayroll" style="display:none;background:#3f1f1f;border:1px solid #ef4444;color:#fca5a5">↩ Undo</button>
@@ -834,12 +831,10 @@ h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:5px}
         <div class="tax-grid">
           <div>
             <div class="form-group">
-              <label class="form-label">Overhead Reserve Balance <span style="color:var(--muted2);font-weight:400;font-size:11px">· edit in Account Snapshot ↑</span></label>
-              <div style="display:flex;gap:8px">
-                <input id="overheadReserveBalance" class="form-input" type="number" placeholder="0" readonly style="background:var(--bg);color:var(--muted);cursor:not-allowed">
-                <button class="btn" onclick="logOverheadTransfer()" style="white-space:nowrap;background:#713f12;border:1px solid #eab308;color:#fde68a">✓ Log $<span id="overheadTargetBtn">1400</span></button>
-              </div>
-              <div style="font-size:11px;color:var(--muted2);margin-top:4px">Log button adds a monthly transfer; override the balance directly in Account Snapshot</div>
+              <label class="form-label">Monthly Overhead Transfer</label>
+              <input id="overheadReserveBalance" type="hidden">
+              <button class="btn" onclick="logOverheadTransfer()" style="white-space:nowrap;background:#713f12;border:1px solid #eab308;color:#fde68a">✓ Log $<span id="overheadTargetBtn">1400</span> Transfer</button>
+              <div style="font-size:11px;color:var(--muted2);margin-top:4px">Logs a monthly transfer from Checking → Overhead Reserve. Balance lives in Account Snapshot.</div>
             </div>
             <div id="overheadLastTransfer" style="font-size:12px;color:var(--muted);margin-top:4px"></div>
           </div>
@@ -878,16 +873,14 @@ h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:5px}
               <div style="font-size:11px;color:var(--muted2);margin-top:4px">Default $530 · bump to $1,000 starting Jan 2027</div>
             </div>
             <div class="form-group">
-              <label class="form-label">Corp Tax Account Balance <span style="color:var(--muted2);font-weight:400;font-size:11px">· edit in Account Snapshot ↑</span></label>
-              <div style="display:flex;gap:8px">
-                <input id="corpTaxAccount" class="form-input" type="number" placeholder="0" readonly style="background:var(--bg);color:var(--muted);cursor:not-allowed">
-                <button class="btn" onclick="logCorpTaxPayment()" style="white-space:nowrap">✓ Log $<span id="corpLogBtnAmount">530</span></button>
-              </div>
-              <div style="display:flex;gap:6px;margin-top:6px">
+              <label class="form-label">Monthly Corp Tax Prepayment</label>
+              <input id="corpTaxAccount" type="hidden">
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn" onclick="logCorpTaxPayment()" style="white-space:nowrap">✓ Log $<span id="corpLogBtnAmount">530</span> Prepayment</button>
                 <button class="btn" onclick="toggleCorpHistory()" style="padding:6px 10px;font-size:12px">📜 Edit History</button>
               </div>
               <div id="corpHistoryPanel" style="display:none;margin-top:10px;padding:10px;background:var(--bg);border:1px solid var(--border);border-radius:6px"></div>
-              <div style="font-size:11px;color:var(--muted2);margin-top:4px">Log button records a monthly prepayment; edit balance directly in Account Snapshot</div>
+              <div style="font-size:11px;color:var(--muted2);margin-top:4px">Records a monthly prepayment to CRA. Balance lives in Account Snapshot.</div>
             </div>
             <div id="corpTaxLastPaid" style="font-size:12px;color:var(--muted);margin-top:4px"></div>
           </div>
@@ -895,9 +888,13 @@ h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:5px}
         <div id="corpTaxResult" style="margin-top:12px"></div>
       </div>
 
-      <!-- Raise Readiness Section -->
+      <!-- Raise Readiness Section — collapsed by default -->
       <div class="tax-section" style="margin-top:16px;border:1px solid #a78bfa">
-        <div class="tax-section-title" style="color:#c4b5fd">📈 Raise Readiness</div>
+        <div class="collapse-head" data-collapse-key="raiseReadiness" data-collapse-default="1" onclick="toggleCollapse('raiseReadiness')" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer">
+          <div class="tax-section-title" style="color:#c4b5fd;margin-bottom:0">📈 Raise Readiness</div>
+          <span class="collapse-chev" id="collapse-chev-raiseReadiness">▼</span>
+        </div>
+        <div id="collapse-body-raiseReadiness" class="collapse-body" style="margin-top:10px">
         <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Model what a raise for you and/or John does to annual profit. Needs YTD numbers from QuickBooks.</div>
         <div style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:12px;margin-bottom:14px">
           <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">QB inputs (for raise math only)</div>
@@ -932,6 +929,7 @@ h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:5px}
           </div>
         </div>
         <div id="raiseReadinessResult" style="margin-top:12px"></div>
+        </div>
       </div>
 
       <div class="panel" style="margin-top:0">
@@ -1178,6 +1176,7 @@ const settings = {
   // GST
   gstRate: 0.05,               // 5% GST
   cashFloor: 15000,            // minimum TAC before yellow warning
+  minOperatingCash: 30000,     // minimum CHECKING balance target — alerts if below, or forecast dips below
   runwayGreen: 3,              // months for green runway
   runwayYellow: 1,             // months for yellow runway (below = red)
   // Debt management
@@ -1282,6 +1281,7 @@ function load(){
   if(settings.ccMin       === undefined) settings.ccMin       = 500;
   if(settings.locRate     === undefined) settings.locRate     = 8.00;
   if(settings.locMin      === undefined) settings.locMin      = 200;
+  if(settings.minOperatingCash === undefined) settings.minOperatingCash = 30000;
   if(!settings.burnAdjustments) settings.burnAdjustments = [];
   // Defensive: ensure all new fields exist even on old saved states
   if(!state.balanceHistory) state.balanceHistory = [];
@@ -1865,6 +1865,76 @@ function computeAtAGlance(){
 
   return tiles;
 }
+// ─── OPERATING CASH TARGET ────────────────────────────────────────────────────
+// Shows current checking vs the $30K (editable) target, and projected position
+// at 30/60 day horizons. Click the target amount to edit.
+function renderOperatingTarget(){
+  const el = document.getElementById('operatingTargetPanel');
+  if(!el) return;
+  const target = Number(settings.minOperatingCash || 30000);
+  const checking = currentCash();
+  const c30 = compute(30);
+  const c60 = compute(60);
+  const proj30 = checking + c30.net;
+  const proj60 = checking + c60.net;
+
+  const statusDot = (v) => {
+    const pct = target > 0 ? (v / target) * 100 : 100;
+    const cls = v >= target ? 'green' : pct >= 70 ? 'yellow' : 'red';
+    const color = cls === 'green' ? '#4ade80' : cls === 'yellow' ? '#fde68a' : '#fca5a5';
+    const gap = v - target;
+    const gapTxt = gap >= 0 ? `+${money(gap)} over` : `${money(gap)} short`;
+    return { cls, color, pct: Math.max(0, Math.min(100, pct)), gapTxt };
+  };
+  const now = statusDot(checking);
+  const low30 = lowestCheckingInWindow(30);
+  const low60 = lowestCheckingInWindow(60);
+  const lo30 = statusDot(low30.balance);
+  const lo60 = statusDot(low60.balance);
+
+  // Row builder
+  const row = (label, value, s, sub) => `
+    <div style="display:grid;grid-template-columns:90px 1fr auto;gap:8px;align-items:center;margin-bottom:6px">
+      <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px">${label}</div>
+      <div>
+        <div style="height:8px;background:#0a0a0a;border-radius:4px;overflow:hidden;border:1px solid #222">
+          <div style="height:100%;width:${s.pct}%;background:${s.color};transition:width .3s"></div>
+        </div>
+        ${sub ? `<div style="font-size:10px;color:var(--muted2);margin-top:2px">${sub}</div>` : ''}
+      </div>
+      <div style="text-align:right;font-size:12px"><strong style="color:${s.color}">${money(value)}</strong><div style="font-size:10px;color:var(--muted2)">${s.gapTxt}</div></div>
+    </div>`;
+
+  el.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;flex-wrap:wrap">
+      <div style="font-size:12px;font-weight:700;color:#93c5fd;text-transform:uppercase;letter-spacing:.5px">💰 Operating Cash Target</div>
+      <div style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)">
+        Target:
+        <input id="opTargetInput" type="number" value="${target}" oninput="saveOpTarget()" style="width:90px;padding:3px 6px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:#fff;font-size:12px;font-weight:700;text-align:right">
+      </div>
+    </div>
+    ${row('Now', checking, now, 'Checking balance today')}
+    ${row('30-day low', low30.balance, lo30, low30.date ? `Lowest point: ${fmtDate(low30.date)}` : 'No forecast events')}
+    ${row('60-day low', low60.balance, lo60, low60.date ? `Lowest point: ${fmtDate(low60.date)}` : 'No forecast events')}
+  `;
+}
+function saveOpTarget(){
+  const v = Number(document.getElementById('opTargetInput')?.value || 0);
+  if(v > 0 && v !== settings.minOperatingCash){
+    settings.minOperatingCash = v;
+    save('Operating Cash Target Updated');
+    renderOperatingTarget();
+  }
+}
+// Walk the forecast day-by-day and return the lowest checking balance + date
+function lowestCheckingInWindow(days){
+  const events = buildDailyEvents(days);
+  if(!events || !events.length) return { balance: currentCash(), date: null };
+  let min = events[0];
+  events.forEach(d => { if(d.balance < min.balance) min = d; });
+  return { balance: min.balance, date: min.date };
+}
+
 function renderAtAGlance(){
   const panel = document.getElementById('atAGlancePanel');
   const grid = document.getElementById('atAGlanceGrid');
@@ -2642,7 +2712,8 @@ function renderDaily(){
 }
 
 function renderDashboard(){
-  renderAtAGlance(); // paint At A Glance low-points card first
+  renderOperatingTarget(); // paint the $30K operating cash target panel first
+  renderAtAGlance(); // paint At A Glance low-points card
   // Apply saved/default collapse state for any sections with data-collapse-key
   restoreCollapseState();
   const c = compute(currentHorizon);
@@ -2670,13 +2741,9 @@ function renderDashboard(){
   const monthlyBurn = c.monthlyBurn;
   const projectedCashBalance = checking + projNet;
   const projectedRunway = monthlyBurn > 0 ? projectedCashBalance / monthlyBurn : 0;
-  // Flag if projected runway relies heavily on projected income (>50% gain over current)
-  // OR if current runway is below yellow floor
-  const runwayGapBig = projNet > 0 && (projectedRunway - c.runway) > c.runway * 0.5;
+  // Runway warning: only flag when current runway is below the yellow floor
   const currentBelowFloor = c.runway < settings.runwayYellow;
-  const runwayWarn = (runwayGapBig && currentBelowFloor) ? 'Below floor — don\'t count on projected' :
-                     runwayGapBig ? 'Heavily relies on projected income' :
-                     currentBelowFloor ? 'Current runway below floor' : null;
+  const runwayWarn = currentBelowFloor ? 'Current runway below floor' : null;
 
   const cards = [
     {key:'tac',    label:'True Available Cash', value:money(tac),                        sub:'Checking − tax locks − costs + proj income',  cls:tac>=5000?'green':tac>=0?'yellow':'red'},
@@ -4094,6 +4161,8 @@ function syncTaxInputs(){
   renderRaiseReadiness();
 }
 function renderTaxTab(){
+  // Make sure any collapsed sections stay collapsed on each paint
+  restoreCollapseState();
   const t = taxState();
   t.gstOwing = Number(document.getElementById('taxGstOwing').value||0);
   t.payOwing = Number(document.getElementById('taxPayOwing').value||0);
