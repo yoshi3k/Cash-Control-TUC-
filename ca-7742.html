@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<!-- Cache-busting: iOS home-screen webapp otherwise serves stale HTML for days -->
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>Cash Control</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23000'/><text y='.9em' font-size='72' font-family='system-ui,sans-serif' font-weight='700' fill='white' x='50%' text-anchor='middle' dominant-baseline='hanging' dy='10'>C</text></svg>">
 <style>
@@ -1893,15 +1897,11 @@ function renderOperatingTarget(){
   // With-projected scenario: include active Projected tab items at their dates
   const low30p = lowestCheckingInWindowWithProjected(30);
   const low60p = lowestCheckingInWindowWithProjected(60);
-  const lo30p = statusDot(low30p.balance);
-  const lo60p = statusDot(low60p.balance);
-  // Projected income net (active Projected items in the next 60 days)
-  const projNet60 = projectedNetInWindow(60);
 
-  // Row builder — purple accent variant for "with projected" rows
-  const row = (label, value, s, sub, accent) => `
-    <div style="display:grid;grid-template-columns:90px 1fr auto;gap:8px;align-items:center;margin-bottom:6px">
-      <div style="font-size:11px;color:${accent || 'var(--muted)'};text-transform:uppercase;letter-spacing:.4px">${label}</div>
+  // Compact row: label, bar, value + gap. Optional purple "+ Projected = $X" sub-line.
+  const row = (label, sub, value, s, projValue) => `
+    <div style="display:grid;grid-template-columns:90px 1fr auto;gap:8px;align-items:center;margin-bottom:${projValue===undefined?'8':'3'}px">
+      <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px">${label}</div>
       <div>
         <div style="height:8px;background:#0a0a0a;border-radius:4px;overflow:hidden;border:1px solid #222">
           <div style="height:100%;width:${s.pct}%;background:${s.color};transition:width .3s"></div>
@@ -1909,7 +1909,11 @@ function renderOperatingTarget(){
         ${sub ? `<div style="font-size:10px;color:var(--muted2);margin-top:2px">${sub}</div>` : ''}
       </div>
       <div style="text-align:right;font-size:12px"><strong style="color:${s.color}">${money(value)}</strong><div style="font-size:10px;color:var(--muted2)">${s.gapTxt}</div></div>
-    </div>`;
+    </div>
+    ${projValue!==undefined ? `
+    <div style="margin:0 0 8px 98px;font-size:11px;color:#c4b5fd">
+      + Projected = <strong>${money(projValue)}</strong>
+    </div>` : ''}`;
 
   el.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;flex-wrap:wrap">
@@ -1919,14 +1923,9 @@ function renderOperatingTarget(){
         <input id="opTargetInput" type="number" value="${target}" oninput="saveOpTarget()" style="width:90px;padding:3px 6px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:#fff;font-size:12px;font-weight:700;text-align:right">
       </div>
     </div>
-    ${row('Now', checking, now, 'Checking balance today')}
-    ${row('30-day low', low30.balance, lo30, low30.date ? `Lowest point: ${fmtDate(low30.date)}` : 'No forecast events')}
-    ${row('+ projected', low30p.balance, lo30p, `If projected income lands by ${fmtDate(low30p.date || state.snapshotDate)}`, '#c4b5fd')}
-    ${row('60-day low', low60.balance, lo60, low60.date ? `Lowest point: ${fmtDate(low60.date)}` : 'No forecast events')}
-    ${row('+ projected', low60p.balance, lo60p, `If projected income lands by ${fmtDate(low60p.date || state.snapshotDate)}`, '#c4b5fd')}
-    <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:11px;color:var(--muted)">
-      Projected net over next 60 days: <strong style="color:${projNet60>=0?'#4ade80':'#fca5a5'}">${projNet60>=0?'+':''}${money(projNet60)}</strong> (active Projected tab items)
-    </div>
+    ${row('Now', 'Checking balance today', checking, now)}
+    ${row('30-day low', low30.date ? `Lowest point: ${fmtDate(low30.date)}` : 'No forecast events', low30.balance, lo30, low30p.balance)}
+    ${row('60-day low', low60.date ? `Lowest point: ${fmtDate(low60.date)}` : 'No forecast events', low60.balance, lo60, low60p.balance)}
   `;
 }
 function saveOpTarget(){
