@@ -1898,10 +1898,23 @@ function renderOperatingTarget(){
   const low30p = lowestCheckingInWindowWithProjected(30);
   const low60p = lowestCheckingInWindowWithProjected(60);
 
-  // Compact row: label, bar, value + gap. Optional purple "+ Projected = $X" sub-line.
-  const row = (label, sub, value, s, projValue) => `
-    <div style="display:grid;grid-template-columns:90px 1fr auto;gap:8px;align-items:center;margin-bottom:${projValue===undefined?'8':'3'}px">
-      <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px">${label}</div>
+  // Build a projected-scenario status dot that always uses purple
+  const projDot = (v) => {
+    const pct = target > 0 ? (v / target) * 100 : 100;
+    const gap = v - target;
+    return {
+      color: '#c4b5fd',
+      pct: Math.max(0, Math.min(100, pct)),
+      gapTxt: gap >= 0 ? `+${money(gap)} over` : `${money(gap)} short`
+    };
+  };
+  const lo30pStatus = projDot(low30p.balance);
+  const lo60pStatus = projDot(low60p.balance);
+
+  // Compact single-bar row
+  const row = (label, sub, value, s) => `
+    <div style="display:grid;grid-template-columns:90px 1fr auto;gap:8px;align-items:center;margin-bottom:8px">
+      <div style="font-size:11px;color:${s.labelColor || 'var(--muted)'};text-transform:uppercase;letter-spacing:.4px">${label}</div>
       <div>
         <div style="height:8px;background:#0a0a0a;border-radius:4px;overflow:hidden;border:1px solid #222">
           <div style="height:100%;width:${s.pct}%;background:${s.color};transition:width .3s"></div>
@@ -1909,11 +1922,11 @@ function renderOperatingTarget(){
         ${sub ? `<div style="font-size:10px;color:var(--muted2);margin-top:2px">${sub}</div>` : ''}
       </div>
       <div style="text-align:right;font-size:12px"><strong style="color:${s.color}">${money(value)}</strong><div style="font-size:10px;color:var(--muted2)">${s.gapTxt}</div></div>
-    </div>
-    ${projValue!==undefined ? `
-    <div style="margin:0 0 8px 98px;font-size:11px;color:#c4b5fd">
-      + Projected = <strong>${money(projValue)}</strong>
-    </div>` : ''}`;
+    </div>`;
+
+  // Attach a purple label color for the projected rows
+  const p30 = {...lo30pStatus, labelColor:'#c4b5fd'};
+  const p60 = {...lo60pStatus, labelColor:'#c4b5fd'};
 
   el.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;flex-wrap:wrap">
@@ -1924,8 +1937,10 @@ function renderOperatingTarget(){
       </div>
     </div>
     ${row('Now', 'Checking balance today', checking, now)}
-    ${row('30-day low', low30.date ? `Lowest point: ${fmtDate(low30.date)}` : 'No forecast events', low30.balance, lo30, low30p.balance)}
-    ${row('60-day low', low60.date ? `Lowest point: ${fmtDate(low60.date)}` : 'No forecast events', low60.balance, lo60, low60p.balance)}
+    ${row('+ Projected', `30-day low if projected income lands`, low30p.balance, p30)}
+    ${row('30-day low', low30.date ? `Lowest point: ${fmtDate(low30.date)}` : 'No forecast events', low30.balance, lo30)}
+    ${row('+ Projected', `60-day low if projected income lands`, low60p.balance, p60)}
+    ${row('60-day low', low60.date ? `Lowest point: ${fmtDate(low60.date)}` : 'No forecast events', low60.balance, lo60)}
   `;
 }
 function saveOpTarget(){
