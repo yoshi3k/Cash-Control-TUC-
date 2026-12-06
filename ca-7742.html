@@ -1890,10 +1890,18 @@ function renderOperatingTarget(){
   const lo30 = statusDot(low30.balance);
   const lo60 = statusDot(low60.balance);
 
-  // Row builder
-  const row = (label, value, s, sub) => `
+  // With-projected scenario: include active Projected tab items at their dates
+  const low30p = lowestCheckingInWindowWithProjected(30);
+  const low60p = lowestCheckingInWindowWithProjected(60);
+  const lo30p = statusDot(low30p.balance);
+  const lo60p = statusDot(low60p.balance);
+  // Projected income net (active Projected items in the next 60 days)
+  const projNet60 = projectedNetInWindow(60);
+
+  // Row builder — purple accent variant for "with projected" rows
+  const row = (label, value, s, sub, accent) => `
     <div style="display:grid;grid-template-columns:90px 1fr auto;gap:8px;align-items:center;margin-bottom:6px">
-      <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px">${label}</div>
+      <div style="font-size:11px;color:${accent || 'var(--muted)'};text-transform:uppercase;letter-spacing:.4px">${label}</div>
       <div>
         <div style="height:8px;background:#0a0a0a;border-radius:4px;overflow:hidden;border:1px solid #222">
           <div style="height:100%;width:${s.pct}%;background:${s.color};transition:width .3s"></div>
@@ -1913,7 +1921,12 @@ function renderOperatingTarget(){
     </div>
     ${row('Now', checking, now, 'Checking balance today')}
     ${row('30-day low', low30.balance, lo30, low30.date ? `Lowest point: ${fmtDate(low30.date)}` : 'No forecast events')}
+    ${row('+ projected', low30p.balance, lo30p, `If projected income lands by ${fmtDate(low30p.date || state.snapshotDate)}`, '#c4b5fd')}
     ${row('60-day low', low60.balance, lo60, low60.date ? `Lowest point: ${fmtDate(low60.date)}` : 'No forecast events')}
+    ${row('+ projected', low60p.balance, lo60p, `If projected income lands by ${fmtDate(low60p.date || state.snapshotDate)}`, '#c4b5fd')}
+    <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:11px;color:var(--muted)">
+      Projected net over next 60 days: <strong style="color:${projNet60>=0?'#4ade80':'#fca5a5'}">${projNet60>=0?'+':''}${money(projNet60)}</strong> (active Projected tab items)
+    </div>
   `;
 }
 function saveOpTarget(){
@@ -1931,6 +1944,52 @@ function lowestCheckingInWindow(days){
   let min = events[0];
   events.forEach(d => { if(d.balance < min.balance) min = d; });
   return { balance: min.balance, date: min.date };
+}
+// Same walk, but also includes active Projected tab items at their dates
+function lowestCheckingInWindowWithProjected(days){
+  const events = buildDailyEvents(days);
+  if(!events || !events.length) return { balance: currentCash(), date: null };
+  // Build a date→delta map for active projected items in the window
+  const base = dateObj(state.snapshotDate);
+  const windowEnd = new Date(base.getTime() + days*864e5);
+  const projDelta = {};
+  (state.projected || []).forEach(p => {
+    if(p.onHold) return;
+    if(!p.date) return;
+    const d = dateObj(p.date);
+    if(d < base || d > windowEnd) return;
+    const cat = (p.category||'').toLowerCase();
+    const isInflow = PROJ_INFLOW_CATS.includes(cat);
+    const isOutflow = PROJ_OUTFLOW_CATS.includes(cat);
+    if(!isInflow && !isOutflow) return;
+    const signed = isInflow ? Number(p.amount||0) : -Number(p.amount||0);
+    projDelta[p.date] = (projDelta[p.date] || 0) + signed;
+  });
+  // Walk each day, applying projected deltas cumulatively
+  let running = 0;
+  let min = { balance: events[0].balance, date: events[0].date };
+  events.forEach(d => {
+    running += (projDelta[d.date] || 0);
+    const bal = d.balance + running;
+    if(bal < min.balance) min = { balance: bal, date: d.date };
+  });
+  return min;
+}
+// Total net (inflows - outflows) of active Projected items dated in the window
+function projectedNetInWindow(days){
+  const base = dateObj(state.snapshotDate);
+  const windowEnd = new Date(base.getTime() + days*864e5);
+  let net = 0;
+  (state.projected || []).forEach(p => {
+    if(p.onHold) return;
+    if(!p.date) return;
+    const d = dateObj(p.date);
+    if(d < base || d > windowEnd) return;
+    const cat = (p.category||'').toLowerCase();
+    if(PROJ_INFLOW_CATS.includes(cat)) net += Number(p.amount||0);
+    else if(PROJ_OUTFLOW_CATS.includes(cat)) net -= Number(p.amount||0);
+  });
+  return net;
 }
 
 function renderAtAGlance(){
