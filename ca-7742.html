@@ -4806,7 +4806,12 @@ function buildAIAnalysisText(){
   // Recent notes (last 10)
   const recentNotes = (state.notes||[]).slice(0,10);
   const notesLines = recentNotes.length
-    ? recentNotes.map(n=>`  [${new Date(n.date).toLocaleDateString('en-CA')}] ${n.type.toUpperCase()}: ${n.text}`).join('\n')
+    ? recentNotes.map(n=>{
+        const dateStr = n.date ? new Date(n.date).toLocaleDateString('en-CA') : 'undated';
+        const typeStr = n.type ? ' ' + String(n.type).toUpperCase() + ':' : (n.done ? ' DONE:' : ':');
+        const text = n.text || '(no text)';
+        return `  [${dateStr}]${typeStr} ${text}`;
+      }).join('\n')
     : '  (none)';
 
   return `You are a financial analyst reviewing the cash flow position of a small custom cabinetry and millwork business called The Upper Cabinet Ltd (Victoria, BC). Owner: Kiyoshi. Today's date is ${today}. Dashboard version: v${APP_VER}.
