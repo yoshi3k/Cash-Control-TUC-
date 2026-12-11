@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Cash Control</title>
+<title>Cash Control v22</title>
 <link rel="icon" type="image/png" href="icon-180.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png">
@@ -997,6 +997,10 @@ h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:5px}
 </div>
 
 <script>
+// APP_VER tracks the deployed version. Bumped by the GitHub Actions workflow
+// along with the <title>, footer, header span, and state.version.
+const APP_VER = '22';
+
 function makeId(){ return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2,10); }
 
 // ─── SUPABASE CONFIG ──────────────────────────────────────────────────────────
@@ -4639,11 +4643,17 @@ function doUndo(){
   showToast('↩ Undone: ' + label);
 }
 
-function exportAIAnalysis(){
+// ─── AI ANALYSIS EXPORT ───────────────────────────────────────────────────────
+// Single source of truth for the "Copy to AI" prompt. Both the toolbar button
+// (exportAIAnalysis) and the AI panel textarea (refreshAIPanel) call this so
+// they never drift apart. Includes EVERYTHING the dashboard knows about:
+// accounts (with categories + account numbers), tax (GST + Payroll + Corp Tax),
+// Overhead Reserve, Operating Cash Target, QB/Profit data, settings in play.
+function buildAIAnalysisText(){
   const today = state.snapshotDate;
   const checking = currentCash();
   const tac = trueAvailableCash();
-  const tax = taxState();
+  const t = taxState();
   const gstShort = gstShortfall();
   const payShort = payShortfall();
   const projObl = projectedTotal();
@@ -4651,14 +4661,66 @@ function exportAIAnalysis(){
   const burn = annualizedMonthlyBurn();
   const runway = runwayMonths();
 
-  // Accounts
-  const acctLines = state.accounts
-    .filter(a=>!a.name.toLowerCase().includes('net position'))
-    .map(a=>`  - ${a.name}: ${money(a.balance)}${a.id==='a5'||a.id==='a6' ? ' [LOCKED — tax account]' : ''}`)
-    .join('\n');
+  // Accounts — grouped by category, with account numbers
+  const CAT_LABEL = {operating:'OPERATING', reserve:'RESERVES (set aside)', locked:'LOCKED (not usable cash)', debt:'DEBT', derived:'NET'};
+  const CAT_ORDER = ['operating','reserve','locked','debt','derived'];
+  const grouped = {};
+  CAT_ORDER.forEach(c => grouped[c]=[]);
+  state.accounts.forEach(a => {
+    const cat = a.category || 'operating';
+    (grouped[cat] = grouped[cat]||[]).push(a);
+  });
+  const acctLines = CAT_ORDER.map(cat => {
+    const list = grouped[cat];
+    if(!list || !list.length) return '';
+    return `  [${CAT_LABEL[cat]}]\n` + list.map(a => {
+      const num = a.accountNumber ? ` #${a.accountNumber}` : '';
+      const upd = a.updated ? ` (updated ${fmtDate(a.updated)})` : '';
+      return `    - ${a.name}${num}: ${money(a.balance)}${upd}`;
+    }).join('\n');
+  }).filter(Boolean).join('\n\n');
+
   const net = state.accounts.find(a=>a.name.toLowerCase().includes('net position'));
   const cc  = state.accounts.find(a=>a.name.toLowerCase().includes('cc balance'));
   const loc = state.accounts.find(a=>a.name.toLowerCase().includes('loc balance'));
+  const corpAcct = state.accounts.find(a=>a.id==='a10');
+  const overheadAcct = state.accounts.find(a=>a.id==='a7');
+
+  // Debt
+  const ccBal  = Math.abs(cc?.balance||0);
+  const locBal = Math.abs(loc?.balance||0);
+  const ccInt  = (ccBal  * settings.ccRate  / 100) / 12;
+  const locInt = (locBal * settings.locRate / 100) / 12;
+  const ccUtil  = settings.ccLimit  > 0 ? (ccBal  / settings.ccLimit  * 100).toFixed(0) : 'N/A';
+  const locUtil = settings.locLimit > 0 ? (locBal / settings.locLimit * 100).toFixed(0) : 'N/A';
+
+  // Corp Tax detail
+  const corpOwing = Number(t.corpOwingManual||0);
+  const corpAcctBal = corpAcct ? Number(corpAcct.balance||0) : Number(t.corpTaxAccount||0);
+  const nowYear = new Date().getFullYear();
+  const corpPaidYTD = (t.corpTaxPayments||[]).filter(p=>new Date(p.date).getFullYear()===nowYear).reduce((s,p)=>s+Number(p.amount||0),0);
+  const corpStillToRemit = Math.max(0, corpOwing - corpPaidYTD);
+  const corpPrepay = Number(settings.corpTaxPrepaymentAmount||530);
+
+  // GST detail
+  const gstPaidYTD = (t.gstPrepayments||[]).filter(p=>new Date(p.date).getFullYear()===nowYear).reduce((s,p)=>s+Number(p.amount||0),0);
+  const gstPrepay = Number(settings.gstPrepaymentAmount||865);
+
+  // Overhead Reserve detail
+  const overheadBal = overheadAcct ? Number(overheadAcct.balance||0) : 0;
+  const overheadTarget = Number(settings.overheadMonthlyTarget||1400);
+  const overheadTransfers = (t.overheadTransfers||[]);
+  const overheadYTD = overheadTransfers.filter(tr=>new Date(tr.date).getFullYear()===nowYear).reduce((s,tr)=>s+Number(tr.amount||0),0);
+  const lastOverheadTransfer = overheadTransfers.length ? overheadTransfers[overheadTransfers.length-1] : null;
+  const lastOverheadDate = lastOverheadTransfer ? new Date(lastOverheadTransfer.date).toLocaleDateString('en-CA') : 'never';
+
+  // Operating Cash Target
+  const opTarget = Number(settings.minOperatingCash||30000);
+  const opGap = checking - opTarget;
+  const low30 = lowestCheckingInWindow(30);
+  const low60 = lowestCheckingInWindow(60);
+  const low30p = lowestCheckingInWindowWithProjected(30);
+  const low60p = lowestCheckingInWindowWithProjected(60);
 
   // Cash in pipeline
   const pipeline = state.cashIns.filter(x=>x.status!=='received')
@@ -4670,8 +4732,8 @@ function exportAIAnalysis(){
 
   // Projected items (both inflows and outflows)
   const projRows = (state.projected||[]).sort((a,b)=>a.date.localeCompare(b.date));
-  const projActive  = projRows.filter(x=>!x.onHold);
-  const projHeld    = projRows.filter(x=>x.onHold);
+  const projActive = projRows.filter(x=>!x.onHold);
+  const projHeld   = projRows.filter(x=>x.onHold);
   const projActiveLines = projActive.length
     ? projActive.map(x=>`  - ${x.name} | ${x.category} | ${fmtDate(x.date)} | ${money(x.amount)}${x.job?' | '+x.job:''}`).join('\n')
     : '  (none)';
@@ -4693,14 +4755,6 @@ function exportAIAnalysis(){
     : '  (none)';
   const bills30Total = bills30.reduce((s,x)=>s+x.amount,0);
 
-  // Debt
-  const ccBal  = Math.abs(cc?.balance||0);
-  const locBal = Math.abs(loc?.balance||0);
-  const ccInt  = (ccBal  * settings.ccRate  / 100) / 12;
-  const locInt = (locBal * settings.locRate / 100) / 12;
-  const ccUtil  = settings.ccLimit  > 0 ? (ccBal  / settings.ccLimit  * 100).toFixed(0) : 'N/A';
-  const locUtil = settings.locLimit > 0 ? (locBal / settings.locLimit * 100).toFixed(0) : 'N/A';
-
   // Burn breakdown top 10
   const burnItems = state.bills.filter(x=>x.frequency!=='one-time')
     .map(x=>{
@@ -4721,13 +4775,41 @@ function exportAIAnalysis(){
   const fmt30 = compute(30);
   const fmt60 = compute(60);
 
+  // QB / Profit tab data — only emit section if the user has pasted/entered anything
+  const qb = t.qbData || {};
+  const qbFields = ['qbJan1Checking','qbTodayChecking','qbRevenue','qbExpenses','qbPayroll','qbOwnerDraws','qbGSTCollected','qbGSTRemitted','qbCorpRemitted','qbPayTaxRemitted','qbEquipment','qbCCPaydown','qbLOCPaydown','qbAR','qbAP'];
+  const hasQB = qbFields.some(k => Number(qb[k]||0) !== 0);
+  let qbSection = '';
+  if(hasQB){
+    const lu = qb.lastUpdated ? new Date(qb.lastUpdated).toLocaleDateString('en-CA') : 'unknown';
+    qbSection = `
+── QB / PROFIT DATA (from Windley → ChatGPT paste, last updated ${lu}) ──
+  Jan 1 Checking:         ${money(Number(qb.qbJan1Checking||0))}
+  Today Checking (QB):    ${money(Number(qb.qbTodayChecking||0))}
+  Revenue YTD (incl GST): ${money(Number(qb.qbRevenue||0))}
+  Expenses YTD (ex payroll): ${money(Number(qb.qbExpenses||0))}
+  Payroll Paid YTD:       ${money(Number(qb.qbPayroll||0))}
+  Owner Draws:            ${money(Number(qb.qbOwnerDraws||0))}
+  GST Collected / Remitted: ${money(Number(qb.qbGSTCollected||0))} / ${money(Number(qb.qbGSTRemitted||0))}
+  Corp Tax Remitted YTD:  ${money(Number(qb.qbCorpRemitted||0))}
+  Payroll Tax Remitted:   ${money(Number(qb.qbPayTaxRemitted||0))}
+  Equipment / Capital:    ${money(Number(qb.qbEquipment||0))}
+  CC / LOC Paydown YTD:   ${money(Number(qb.qbCCPaydown||0))} / ${money(Number(qb.qbLOCPaydown||0))}
+  AR / AP today:          ${money(Number(qb.qbAR||0))} / ${money(Number(qb.qbAP||0))}`;
+    if(Number(qb.qbAdjShareholderNet||0) || Number(qb.qbGrossShareholder||0)){
+      qbSection += `
+  Shareholder Loan — Gross: ${money(Number(qb.qbGrossShareholder||0))} | Adjusted: ${money(Number(qb.qbAdjShareholderNet||0))}
+  Est. Vehicle Credit YTD:  ${money(Number(qb.qbEstVehicleCredit||0))} | Home Use: ${money(Number(qb.qbEstHomeCredit||0))}`;
+    }
+  }
+
   // Recent notes (last 10)
   const recentNotes = (state.notes||[]).slice(0,10);
   const notesLines = recentNotes.length
     ? recentNotes.map(n=>`  [${new Date(n.date).toLocaleDateString('en-CA')}] ${n.type.toUpperCase()}: ${n.text}`).join('\n')
     : '  (none)';
 
-  const prompt = `You are a financial analyst reviewing the cash flow position of a small custom cabinetry and millwork business called The Upper Cabinet Ltd (Victoria, BC). Owner: Kiyoshi. Today's date is ${today}.
+  return `You are a financial analyst reviewing the cash flow position of a small custom cabinetry and millwork business called The Upper Cabinet Ltd (Victoria, BC). Owner: Kiyoshi. Today's date is ${today}. Dashboard version: v${APP_VER}.
 
 Analyze the following data and provide:
 1. A clear summary of current cash health (2–3 sentences, plain language)
@@ -4753,19 +4835,38 @@ CASH SNAPSHOT — ${today}
   ─────────────────────────────────────────
   TRUE AVAILABLE CASH:       ${money(tac)}
 
-── ACCOUNTS ──
+── OPERATING CASH TARGET ──
+  Target: ${money(opTarget)}
+  Now:         ${money(checking)} (${opGap>=0?'+':''}${money(opGap)} vs target)
+  30-day low (confirmed only):   ${money(low30.balance)}${low30.date?' on '+fmtDate(low30.date):''}
+  30-day low (with projected):   ${money(low30p.balance)}${low30p.date?' on '+fmtDate(low30p.date):''}
+  60-day low (confirmed only):   ${money(low60.balance)}${low60.date?' on '+fmtDate(low60.date):''}
+  60-day low (with projected):   ${money(low60p.balance)}${low60p.date?' on '+fmtDate(low60p.date):''}
+
+── ACCOUNTS (grouped by purpose; account numbers are at Coast Capital business banking) ──
 ${acctLines}
-  Net Position (Checking+CC+LOC): ${money(net?.balance||0)}
 
 ── DEBT ──
-  CC Balance: ${money(ccBal)} / ${money(settings.ccLimit)} limit (${ccUtil}% utilized) — ${money(ccInt)}/mo interest @ ${settings.ccRate}%
-  LOC Balance: ${money(locBal)} / ${money(settings.locLimit)} limit (${locUtil}% utilized) — ${money(locInt)}/mo interest @ ${settings.locRate}%
+  CC Balance:  ${money(ccBal)} / ${money(settings.ccLimit)} limit (${ccUtil}% used) — ${money(ccInt)}/mo interest @ ${settings.ccRate}%
+  LOC Balance: ${money(locBal)} / ${money(settings.locLimit)} limit (${locUtil}% used) — ${money(locInt)}/mo interest @ ${settings.locRate}%
   Total debt: ${money(ccBal+locBal)} | Total monthly interest: ${money(ccInt+locInt)}
 
 ── TAX / LOCKED CASH ──
-  GST Owing: ${money(tax.gstOwing)} | Set Aside: ${money(tax.gstAccount)} | Shortfall: ${money(gstShort)}
-  Payroll Tax Owing: ${money(tax.payOwing)} | Set Aside: ${money(tax.payAccount)} | Shortfall: ${money(payShort)}
-  Status: ${gstShort===0&&payShort===0 ? '✓ All tax obligations funded' : '⚠ Tax shortfall — funds needed'}
+  GST
+    Owing: ${money(t.gstOwing)} | Account Balance: ${money(t.gstAccount)} | Shortfall: ${money(gstShort)}
+    Monthly prepayment: ${money(gstPrepay)} (bumps to \$1,250 in Jan 2027) | Paid YTD: ${money(gstPaidYTD)}
+  Payroll Tax
+    Owing: ${money(t.payOwing)} | Account Balance: ${money(t.payAccount)} | Shortfall: ${money(payShort)}
+  Corporate Tax
+    Owing (from job list): ${money(corpOwing)} | Account Balance: ${money(corpAcctBal)} | Paid YTD to CRA: ${money(corpPaidYTD)} | Still to remit: ${money(corpStillToRemit)}
+    Monthly prepayment: ${money(corpPrepay)} (bumps to \$1,000 in Jan 2027)
+  Status: ${gstShort===0&&payShort===0 ? '✓ GST + Payroll obligations funded' : '⚠ Tax shortfall — funds needed'}
+
+── OVERHEAD RESERVE ──
+  Balance: ${money(overheadBal)} | Monthly transfer target: ${money(overheadTarget)}
+  YTD transferred in: ${money(overheadYTD)} (${overheadTransfers.filter(tr=>new Date(tr.date).getFullYear()===nowYear).length} transfers this year)
+  Last transfer: ${lastOverheadDate}${lastOverheadTransfer?' for '+money(lastOverheadTransfer.amount):''}
+  Purpose: funds annual/quarterly overhead bills (accounting, insurance, bookkeeper, Microvellum, corp fees, trailer) so they don't shock checking.
 
 ── PAST-DUE BILLS (overdue, unpaid) ──
   Total overdue: ${money(pastDueTotal)}
@@ -4787,7 +4888,7 @@ ${projHeldLines}
 ${bills30Lines}
 
 ── RECURRING BURN ──
-  Total monthly burn: ${money(burn)} | Runway: ${runway.toFixed(1)} months
+  Total monthly burn: ${money(burn)} | Runway: ${runway.toFixed(1)} months (green ≥${settings.runwayGreen}mo, yellow ≥${settings.runwayYellow}mo)
   Top costs:
 ${burnLines}
   Manual adjustments:
@@ -4797,6 +4898,13 @@ ${burnAdjLines}
   14-Day: Cash In ${money(fmt14.incoming)} | Bills Out ${money(fmt14.bills)} | Net ${money(fmt14.net)}
   30-Day: Cash In ${money(fmt30.incoming)} | Bills Out ${money(fmt30.bills)} | Net ${money(fmt30.net)}
   60-Day: Cash In ${money(fmt60.incoming)} | Bills Out ${money(fmt60.bills)} | Net ${money(fmt60.net)}
+${qbSection}
+
+── SETTINGS / THRESHOLDS IN PLAY ──
+  Operating cash target: ${money(opTarget)} | Cash floor warning: ${money(settings.cashFloor)}
+  Runway green ≥ ${settings.runwayGreen}mo | Runway yellow ≥ ${settings.runwayYellow}mo
+  Payroll: ${settings.payrollEmployees} employees | Income tax withholding ${(settings.payrollIncomeTaxRate*100).toFixed(1)}% | WCB ${(settings.payrollWCBRate*100).toFixed(1)}%
+  GST rate: ${(settings.gstRate*100).toFixed(1)}%
 
 ── RECENT NOTES (last 10 owner observations) ──
 ${notesLines}
@@ -4804,8 +4912,10 @@ ${notesLines}
 ═══════════════════════════════════════════
 End of data. Please provide your analysis above.
 ═══════════════════════════════════════════`;
+}
 
-  copyToClipboard(prompt, '✓ Copied — paste into Claude or ChatGPT');
+function exportAIAnalysis(){
+  copyToClipboard(buildAIAnalysisText(), '✓ Copied — paste into Claude or ChatGPT');
 }
 
 function openSettings(){
@@ -5180,6 +5290,62 @@ function initApp(){
     render();
     startBackupTimers();
   }).catch(()=>{ load(); render(); startBackupTimers(); });
+  // New-version check — iOS home screen webapp otherwise serves stale HTML
+  setTimeout(()=>checkForUpdate(true), 3000);
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) checkForUpdate(false); });
+}
+
+// ─── UPDATE CHECK ─────────────────────────────────────────────────────────────
+// The iPhone home-screen webapp keeps its own saved copy and doesn't reliably
+// re-fetch, so a pushed update may only arrive after opening the page in
+// Safari. On open and on returning to the app, fetch the top of the live file
+// (skipping every cache), read the version from its <title>, and offer a
+// one-tap reload if it's newer. A bar, not an automatic reload, so it never
+// refreshes mid-task. Only runs on the GitHub-hosted copy.
+const UPDATE_CHECK_MIN_MS = 10 * 60 * 1000;
+let __lastUpdateCheck = 0;
+function verIsNewer(a, b){
+  const pa = String(a).split('.').map(Number);
+  const pb = String(b).split('.').map(Number);
+  for(let i = 0; i < Math.max(pa.length, pb.length); i++){
+    const x = pa[i] || 0, y = pb[i] || 0;
+    if(x !== y) return x > y;
+  }
+  return false;
+}
+async function checkForUpdate(force){
+  try {
+    if(location.hostname !== 'yoshi3k.github.io') return;
+    if(document.getElementById('update-bar')) return;
+    const now = Date.now();
+    if(!force && now - __lastUpdateCheck < UPDATE_CHECK_MIN_MS) return;
+    __lastUpdateCheck = now;
+    const r = await fetch(location.pathname + '?check=' + now, {cache:'no-store', headers:{'Range':'bytes=0-4095'}});
+    if(!r.ok && r.status !== 206) return;
+    const head = await r.text();
+    const m = head.match(/<title>[^<]*?v(\d+(?:\.\d+)*)\s*<\/title>/i);
+    if(!m) return;
+    const live = m[1];
+    if(verIsNewer(live, APP_VER)) showUpdateBar(live);
+  } catch(e){ /* offline or blocked: say nothing, try again next time */ }
+}
+function showUpdateBar(live){
+  if(document.getElementById('update-bar')) return;
+  const bar = document.createElement('div');
+  bar.id = 'update-bar';
+  bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;display:flex;align-items:center;gap:10px;'
+    + 'padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:#eab308;color:#0f0f0f;'
+    + 'font-family:system-ui,sans-serif;font-size:13px;font-weight:600;box-shadow:0 2px 10px rgba(0,0,0,0.5);cursor:pointer;';
+  bar.innerHTML = '<span style="flex:1;">v' + live + ' is out — tap to update</span>'
+    + '<span id="update-bar-x" style="padding:2px 8px;font-size:16px;line-height:1;">✕</span>';
+  bar.onclick = (ev) => {
+    if(ev.target && ev.target.id === 'update-bar-x'){ bar.remove(); return; }
+    // A new query string is a new address to the phone's cache, so this can't
+    // come back with the old saved copy. Local state is in localStorage/Supabase.
+    try { if(typeof saveState === 'function') saveState(); } catch(e){}
+    location.replace(location.pathname + '?v=' + encodeURIComponent(live));
+  };
+  document.body.appendChild(bar);
 }
 
 async function checkPassword(){
@@ -5222,105 +5388,9 @@ document.addEventListener('DOMContentLoaded', ()=>{
 function refreshAIPanel(){
   const el = document.getElementById('aiAnalysisText');
   if(!el) return;
-  // Build the prompt text same as exportAIAnalysis but put it in the textarea
-  const today = state.snapshotDate;
-  const checking = currentCash();
-  const tac = trueAvailableCash();
-  const tax = taxState();
-  const gstShort = gstShortfall();
-  const payShort = payShortfall();
-  const projObl = projectedTotal();
-  const projIn  = projectedInflowTotal();
-  const burn = annualizedMonthlyBurn();
-  const runway = runwayMonths();
-  const acctLines = state.accounts.filter(a=>!a.name.toLowerCase().includes('net position')).map(a=>`  - ${a.name}: ${money(a.balance)}${a.id==='a5'||a.id==='a6'?' [LOCKED]':''}`).join('\n');
-  const net = state.accounts.find(a=>a.name.toLowerCase().includes('net position'));
-  const cc  = state.accounts.find(a=>a.name.toLowerCase().includes('cc balance'));
-  const loc = state.accounts.find(a=>a.name.toLowerCase().includes('loc balance'));
-  const ccBal=Math.abs(cc?.balance||0), locBal=Math.abs(loc?.balance||0);
-  const ccInt=(ccBal*settings.ccRate/100)/12, locInt=(locBal*settings.locRate/100)/12;
-  const ccUtil=settings.ccLimit>0?(ccBal/settings.ccLimit*100).toFixed(0):'N/A';
-  const locUtil=settings.locLimit>0?(locBal/settings.locLimit*100).toFixed(0):'N/A';
-  const pipeline = state.cashIns.filter(x=>x.status!=='received').sort((a,b)=>a.date.localeCompare(b.date));
-  const pipelineLines = pipeline.length ? pipeline.map(x=>`  - ${x.client} | ${x.job||x.type} | ${x.status.toUpperCase()} | ${fmtDate(x.date)} | ${money(x.amount)}`).join('\n') : '  (none)';
-  const projRows = (state.projected||[]).sort((a,b)=>a.date.localeCompare(b.date));
-  const projActiveLines = projRows.filter(x=>!x.onHold).map(x=>`  - ${x.name} | ${x.category} | ${fmtDate(x.date)} | ${money(x.amount)}`).join('\n') || '  (none)';
-  const projHeldLines = projRows.filter(x=>x.onHold).map(x=>`  - ${x.name} | ${x.category} | ${fmtDate(x.date)} | ${money(x.amount)} [ON HOLD]`).join('\n') || '  (none)';
-  const today2 = state.snapshotDate;
-  const pastDue = expandBills(0).filter(x=>x.occurrenceDate<today2);
-  const pastDueLines = pastDue.map(x=>`  - ${x.name} | Was due: ${fmtDate(x.occurrenceDate)} | ${money(x.amount)}`).join('\n') || '  (none)';
-  const bills30 = expandBills(30).filter(x=>x.occurrenceDate>=today2).sort((a,b)=>a.occurrenceDate.localeCompare(b.occurrenceDate));
-  const bills30Lines = bills30.map(x=>`  - ${x.name} | ${x.category} | ${fmtDate(x.occurrenceDate)} | ${money(x.amount)}`).join('\n') || '  (none)';
-  const burnItems = state.bills.filter(x=>x.frequency!=='one-time').map(x=>{let mv=x.amount;if(x.frequency==='biweekly')mv=x.amount*26/12;else if(x.frequency==='weekly')mv=x.amount*52/12;else if(x.frequency==='quarterly')mv=x.amount/3;else if(x.frequency==='annual')mv=x.amount/12;return{name:x.name,monthly:mv};}).sort((a,b)=>b.monthly-a.monthly).slice(0,10);
-  const burnLines = burnItems.map(x=>`  - ${x.name}: ${money(x.monthly)}/mo`).join('\n');
-  const fmt14=compute(14),fmt30=compute(30),fmt60=compute(60);
-
-  el.value = `You are a financial analyst reviewing the cash position of The Upper Cabinet Ltd (Victoria BC) — a custom cabinetry and millwork company. Owner: Kiyoshi. Today: ${today}.
-
-Analyze and provide:
-1. Current cash health summary (2-3 sentences)
-2. Top 3 risks in the next 60 days
-3. Any cash crunch gaps between income and bills
-4. Past-due items needing immediate attention
-5. Debt situation — CC/LOC utilization and monthly interest cost
-6. Specific actions — what to do this week and this month
-7. One thing that looks healthy
-
-Be direct. Skip generic advice. Focus on the numbers.
-
-═══════════════════════════════════════════
-CASH SNAPSHOT — ${today}
-═══════════════════════════════════════════
-
-TRUE AVAILABLE CASH
-  Checking:              ${money(checking)}
-  − GST Shortfall:      −${money(gstShort)}
-  − Payroll Shortfall:  −${money(payShort)}
-  − Projected Costs:    −${money(projObl)}
-  + Projected Income:   +${money(projIn)}
-  ─────────────────────────────────────────
-  TRUE AVAILABLE CASH:   ${money(tac)}
-
-ACCOUNTS
-${acctLines}
-  Net Position: ${money(net?.balance||0)}
-
-DEBT
-  CC:  ${money(ccBal)} / ${money(settings.ccLimit)} (${ccUtil}% used) — ${money(ccInt)}/mo @ ${settings.ccRate}%
-  LOC: ${money(locBal)} / ${money(settings.locLimit)} (${locUtil}% used) — ${money(locInt)}/mo @ ${settings.locRate}%
-  Total debt: ${money(ccBal+locBal)} | Total monthly interest: ${money(ccInt+locInt)}
-
-TAX / LOCKED CASH
-  GST Owing: ${money(tax.gstOwing)} | Set Aside: ${money(tax.gstAccount)} | Shortfall: ${money(gstShort)}
-  Payroll Owing: ${money(tax.payOwing)} | Set Aside: ${money(tax.payAccount)} | Shortfall: ${money(payShort)}
-
-PAST-DUE BILLS
-${pastDueLines}
-
-CASH IN PIPELINE (expected, not yet received)
-${pipelineLines}
-
-PROJECTED ACTIVE (in TAC)
-${projActiveLines}
-
-PROJECTED ON HOLD (scenario only)
-${projHeldLines}
-
-BILLS DUE NEXT 30 DAYS
-${bills30Lines}
-
-RECURRING BURN
-  Monthly total: ${money(burn)} | Runway: ${runway.toFixed(1)} months
-${burnLines}
-
-FORECAST
-  14-Day: Cash In ${money(fmt14.incoming)} | Bills Out ${money(fmt14.bills)} | Net ${money(fmt14.net)}
-  30-Day: Cash In ${money(fmt30.incoming)} | Bills Out ${money(fmt30.bills)} | Net ${money(fmt30.net)}
-  60-Day: Cash In ${money(fmt60.incoming)} | Bills Out ${money(fmt60.bills)} | Net ${money(fmt60.net)}
-
-═══════════════════════════════════════════
-End of data. Please provide your analysis.
-═══════════════════════════════════════════`;
+  // Delegate to the single source of truth so the panel can never drift
+  // from what the "Copy to AI" button produces.
+  el.value = buildAIAnalysisText();
 }
 function selectAllAI(){
   const ta = document.getElementById('aiAnalysisText');

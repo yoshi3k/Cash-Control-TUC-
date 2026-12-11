@@ -29,18 +29,29 @@ jobs:
           next=$((current + 1))
           echo "Bumping v${current} → v${next}"
 
-          # Replace all three occurrences:
+          # Replace all five occurrences:
           # 1. Footer-style  "v12 · TUC Cash Command Center"
           sed -i "s/v${current} · TUC Cash Command Center/v${next} · TUC Cash Command Center/g" ca-7742.html
           # 2. Header title span  >v12<
           sed -i "s/>v${current}</>v${next}</g" ca-7742.html
           # 3. JS state object  version: '12'
           sed -i "s/version: '${current}'/version: '${next}'/g" ca-7742.html
+          # 4. Browser <title> tag  "Cash Control v12"  (used by the update-check banner)
+          sed -i "s|<title>Cash Control v${current}</title>|<title>Cash Control v${next}</title>|g" ca-7742.html
+          # 5. APP_VER constant used by the update-check banner
+          sed -i "s/const APP_VER = '${current}';/const APP_VER = '${next}';/g" ca-7742.html
 
           # Verify replacement happened
           new=$(grep -oP "version: '\K[0-9]+" ca-7742.html | head -1)
           if [ "$new" != "$next" ]; then
             echo "Replacement failed — version is still ${new}"
+            exit 1
+          fi
+          # Also verify title + APP_VER bumped so the update banner stays accurate
+          title_new=$(grep -oP "<title>Cash Control v\K[0-9]+" ca-7742.html | head -1)
+          appver_new=$(grep -oP "const APP_VER = '\K[0-9]+" ca-7742.html | head -1)
+          if [ "$title_new" != "$next" ] || [ "$appver_new" != "$next" ]; then
+            echo "Title or APP_VER bump failed: title=${title_new} appver=${appver_new} next=${next}"
             exit 1
           fi
 
