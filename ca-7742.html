@@ -4915,7 +4915,20 @@ End of data. Please provide your analysis above.
 }
 
 function exportAIAnalysis(){
-  copyToClipboard(buildAIAnalysisText(), '✓ Copied — paste into Claude or ChatGPT');
+  let text;
+  try {
+    text = buildAIAnalysisText();
+  } catch(err) {
+    console.error('[exportAIAnalysis] build failed:', err);
+    showToast('⚠ AI export failed: ' + (err.message || 'unknown error'));
+    return;
+  }
+  if(!text || typeof text !== 'string' || text.length < 100){
+    console.error('[exportAIAnalysis] empty or too-short text:', text);
+    showToast('⚠ AI export produced empty text');
+    return;
+  }
+  copyToClipboard(text, '✓ Copied — paste into Claude or ChatGPT');
 }
 
 function openSettings(){
@@ -5586,18 +5599,32 @@ function tryCopyFromModal(){
   }
 }
 function copyToClipboard(text, successMsg='✓ Copied'){
-  navigator.clipboard.writeText(text).then(()=>{
-    showToast(successMsg);
-  }).catch(()=>{
-    // Mobile Safari fallback — show modal
+  const fallback = () => {
     const modal = document.getElementById('copyModal');
     const ta = document.getElementById('copyModalText');
     if(modal && ta){
       ta.value = text;
       modal.style.display = 'block';
       setTimeout(()=>{ ta.focus(); ta.select(); ta.setSelectionRange(0,99999); }, 100);
+    } else {
+      showToast('⚠ Clipboard blocked and no fallback modal available');
     }
-  });
+  };
+  try {
+    if(!navigator.clipboard || !navigator.clipboard.writeText){
+      fallback();
+      return;
+    }
+    navigator.clipboard.writeText(text).then(()=>{
+      showToast(successMsg);
+    }).catch((err)=>{
+      console.warn('[copyToClipboard] writeText failed, using modal fallback:', err);
+      fallback();
+    });
+  } catch(err){
+    console.warn('[copyToClipboard] threw synchronously:', err);
+    fallback();
+  }
 }
 // ─── QUICK UPDATE ─────────────────────────────────────────────────────────────
 function startQuickUpdate(){
