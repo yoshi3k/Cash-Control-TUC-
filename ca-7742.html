@@ -5615,6 +5615,7 @@ const MAX_BACKUPS    = 7;
 
 async function takeBackup(reason='auto'){
   if(SUPABASE_URL === 'YOUR_SUPABASE_URL') return;
+  if(!authState) return; // Backups now require a signed-in session
   try {
     const now = new Date().toISOString();
     const backupId = 'bk_' + Date.now();
@@ -5626,19 +5627,19 @@ async function takeBackup(reason='auto'){
       settings,
       notes: state.notes || []
     };
+    const headers = await supabaseAuthHeaders();
     await fetch(`${SUPABASE_URL}/rest/v1/${BACKUP_TABLE}`, {
       method: 'POST',
       headers: {
+        ...headers,
         'Content-Type': 'application/json',
-        'apikey': SUPABASE_ANON_KEY,
-        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
         'Prefer': 'resolution=merge-duplicates'
       },
       body: JSON.stringify(payload)
     });
     // Trim to last 7 — fetch all, delete oldest beyond 7
     const listRes = await fetch(`${SUPABASE_URL}/rest/v1/${BACKUP_TABLE}?select=id,snapshot_at&order=snapshot_at.desc`, {
-      headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` }
+      headers: await supabaseAuthHeaders()
     });
     if(listRes.ok){
       const all = await listRes.json();
@@ -5647,7 +5648,7 @@ async function takeBackup(reason='auto'){
         for(const row of toDelete){
           await fetch(`${SUPABASE_URL}/rest/v1/${BACKUP_TABLE}?id=eq.${row.id}`, {
             method: 'DELETE',
-            headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` }
+            headers: await supabaseAuthHeaders()
           });
         }
       }
@@ -5670,9 +5671,10 @@ async function takeBackup(reason='auto'){
 
 async function listBackups(){
   if(SUPABASE_URL === 'YOUR_SUPABASE_URL') return [];
+  if(!authState) return [];
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/${BACKUP_TABLE}?select=id,snapshot_at,reason&order=snapshot_at.desc`, {
-      headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` }
+      headers: await supabaseAuthHeaders()
     });
     if(!res.ok) return [];
     return await res.json();
@@ -5681,9 +5683,10 @@ async function listBackups(){
 
 async function restoreBackup(id){
   if(!confirm('Restore this backup? Your current data will be replaced.')) return;
+  if(!authState){ showToast('Sign in first'); return; }
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/${BACKUP_TABLE}?id=eq.${id}&select=data,settings,notes,snapshot_at`, {
-      headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` }
+      headers: await supabaseAuthHeaders()
     });
     if(!res.ok) throw new Error('Fetch failed');
     const rows = await res.json();
