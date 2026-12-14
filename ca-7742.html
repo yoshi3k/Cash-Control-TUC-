@@ -210,22 +210,24 @@ h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:5px}
 </style>
 </head>
 <body>
-<div id="lockScreen" style="position:fixed;inset:0;background:#0a0a0a;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px">
+<div id="lockScreen" style="position:fixed;inset:0;background:#0a0a0a;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:20px">
   <div style="text-align:center;margin-bottom:8px">
     <div style="font-size:28px;font-weight:700;color:#fff;margin-bottom:6px">Cash Control Dashboard</div>
     <div style="font-size:14px;color:var(--muted)">The Upper Cabinet Ltd</div>
   </div>
   <div style="background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:32px;width:100%;max-width:340px;text-align:center">
     <div style="font-size:32px;margin-bottom:16px">🔒</div>
-    <div style="font-size:15px;color:var(--muted);margin-bottom:20px">Enter password to continue</div>
-    <input id="lockInput" type="password" class="form-input" placeholder="Password"
-      style="text-align:center;font-size:18px;letter-spacing:4px;margin-bottom:12px"
+    <div style="font-size:15px;color:var(--muted);margin-bottom:20px">Sign in to continue</div>
+    <input id="lockEmail" type="email" class="form-input" placeholder="Email" autocomplete="username"
+      style="text-align:center;font-size:15px;margin-bottom:10px">
+    <input id="lockInput" type="password" class="form-input" placeholder="Password" autocomplete="current-password"
+      style="text-align:center;font-size:18px;letter-spacing:2px;margin-bottom:12px"
       onkeydown="if(event.key==='Enter') checkPassword()">
     <label style="display:flex;align-items:center;gap:8px;margin-bottom:16px;cursor:pointer;font-size:13px;color:var(--muted);justify-content:center">
-      <input type="checkbox" id="rememberMe" style="width:15px;height:15px;accent-color:var(--blue)">
-      Remember me on this device
+      <input type="checkbox" id="rememberMe" checked style="width:15px;height:15px;accent-color:var(--blue)">
+      Keep me signed in on this device
     </label>
-    <button class="btn btn-primary" onclick="checkPassword()" style="width:100%;padding:14px;font-size:15px">Unlock</button>
+    <button class="btn btn-primary" id="lockBtn" onclick="checkPassword()" style="width:100%;padding:14px;font-size:15px">Sign In</button>
     <div id="lockError" style="color:var(--red);font-size:13px;margin-top:12px;min-height:18px"></div>
   </div>
   <div style="font-size:11px;color:#333">v25 · TUC Cash Command Center</div>
@@ -361,6 +363,8 @@ h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:5px}
             <label class="btn" style="width:100%;margin-bottom:4px;text-align:left;cursor:pointer" for="importCsvFile" onclick="toggleOverflowMenu()">Import CSV</label>
             <input id="importCsvFile" type="file" accept=".csv" style="display:none" onchange="importCSV(event)">
             <button class="btn" style="width:100%;margin-bottom:4px;text-align:left" onclick="forceRefresh();toggleOverflowMenu()">Refresh</button>
+            <div style="height:1px;background:var(--border);margin:6px 0"></div>
+            <button class="btn" style="width:100%;margin-bottom:4px;text-align:left;color:#fca5a5" onclick="confirmSignOutAllDevices();toggleOverflowMenu()">🔒 Sign out all devices</button>
           </div>
         </div>
       </div>
@@ -1012,8 +1016,10 @@ const SUPABASE_ROW_ID   = 'tuc_main';
 
 async function getCloudTimestamp(){
   try {
+    if(!authState) return null;
+    const headers = await supabaseAuthHeaders();
     const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?id=eq.${SUPABASE_ROW_ID}&select=updated_at`, {
-      headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` }
+      headers
     });
     if(!res.ok) return null;
     const rows = await res.json();
@@ -1035,6 +1041,7 @@ async function supabaseSave(silent=false){
     }
   }
   try {
+    if(!authState) throw new Error('Not signed in');
     const now = new Date().toISOString();
     const payload = {
       id: SUPABASE_ROW_ID,
@@ -1042,12 +1049,12 @@ async function supabaseSave(silent=false){
       settings: settings,
       updated_at: now
     };
+    const headers = await supabaseAuthHeaders();
     const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}`, {
       method: 'POST',
       headers: {
+        ...headers,
         'Content-Type': 'application/json',
-        'apikey': SUPABASE_ANON_KEY,
-        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
         'Prefer': 'resolution=merge-duplicates'
       },
       body: JSON.stringify(payload)
@@ -1056,6 +1063,7 @@ async function supabaseSave(silent=false){
       const errText = await res.text();
       throw new Error(`HTTP ${res.status}: ${errText}`);
     }
+    touchActivity();
     lastCloudTimestamp = now;
     conflictPending = false;
     hideConflictBanner();
@@ -1072,16 +1080,16 @@ async function supabaseSave(silent=false){
 
 async function supabaseLoad(){
   try {
+    if(!authState) throw new Error('Not signed in');
+    const headers = await supabaseAuthHeaders();
     const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?id=eq.${SUPABASE_ROW_ID}&select=data,settings,updated_at`, {
-      headers: {
-        'apikey': SUPABASE_ANON_KEY,
-        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
-      }
+      headers
     });
     if(!res.ok){
       const errText = await res.text();
       throw new Error(`HTTP ${res.status}: ${errText}`);
     }
+    touchActivity();
     const rows = await res.json();
     if(!rows.length){ showToast('No cloud data found — nothing loaded'); return false; }
     const row = rows[0];
@@ -5289,16 +5297,119 @@ function syncInterestBills(ccBal, ccRate, locBal, locRate){
   render();
 }
 
-// ─── PASSWORD PROTECTION ─────────────────────────────────────────────────────
-// To set your password:
-// 1. Open Terminal and run:
-//    echo -n "yourpassword" | shasum -a 256
-// 2. Copy the hash and paste it below replacing the placeholder
-const DASHBOARD_HASH = '7da823159f7b10472ce80ba9f0e85dc07892bc2bc98a325f17b6adebb8cb057a';
+// ─── SUPABASE AUTH ────────────────────────────────────────────────────────────
+// Replaces the former client-side SHA-256 password check. Now uses real
+// Supabase Auth so (a) the data is actually protected by RLS policies, not
+// just a UI overlay, and (b) the anon key being public doesn't matter — it
+// can't read or write cash_control_dashboard without a valid access token.
+//
+// Session is stored in localStorage: access_token + refresh_token + a
+// last_activity timestamp used to force re-auth after 60 days of inactivity.
+const AUTH_KEY           = 'tuc_cash_auth_v1';
+const INACTIVITY_MAX_MS  = 60 * 24 * 60 * 60 * 1000; // 60 days
+const ACCESS_TOKEN_SLACK = 60 * 1000;                // refresh 60s before expiry
+let authState = null;
 
-async function hashPassword(pw){
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pw));
-  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+function loadAuthFromStorage(){
+  try {
+    const raw = localStorage.getItem(AUTH_KEY);
+    if(!raw) return null;
+    const a = JSON.parse(raw);
+    if(!a || !a.access_token || !a.refresh_token) return null;
+    return a;
+  } catch(e){ return null; }
+}
+function saveAuthToStorage(a){
+  try { localStorage.setItem(AUTH_KEY, JSON.stringify(a)); } catch(e){}
+}
+function clearAuthFromStorage(){
+  try { localStorage.removeItem(AUTH_KEY); } catch(e){}
+  // Also clear the old password-era flags so nothing leaves them lying around
+  try { localStorage.removeItem('tuc_cash_remembered'); } catch(e){}
+  try { sessionStorage.removeItem('tuc_unlocked'); } catch(e){}
+}
+function touchActivity(){
+  if(!authState) return;
+  authState.last_activity = Date.now();
+  saveAuthToStorage(authState);
+}
+function sessionStillValid(a){
+  if(!a) return false;
+  if(a.last_activity && (Date.now() - a.last_activity) > INACTIVITY_MAX_MS) return false;
+  return true;
+}
+// Call Supabase token endpoint with { email, password }
+async function supabaseSignIn(email, password){
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'apikey': SUPABASE_ANON_KEY
+    },
+    body: JSON.stringify({ email, password })
+  });
+  if(!res.ok){
+    const err = await res.json().catch(()=>({msg:'HTTP '+res.status}));
+    throw new Error(err.error_description || err.msg || err.error || ('Sign in failed: HTTP ' + res.status));
+  }
+  const j = await res.json();
+  return {
+    access_token:  j.access_token,
+    refresh_token: j.refresh_token,
+    expires_at:    Date.now() + (j.expires_in || 3600) * 1000,
+    user_id:       j.user?.id || null,
+    last_activity: Date.now()
+  };
+}
+// Exchange the refresh token for a new access token.
+async function supabaseRefresh(){
+  if(!authState || !authState.refresh_token) throw new Error('No refresh token');
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'apikey': SUPABASE_ANON_KEY
+    },
+    body: JSON.stringify({ refresh_token: authState.refresh_token })
+  });
+  if(!res.ok){
+    throw new Error('Refresh failed: HTTP ' + res.status);
+  }
+  const j = await res.json();
+  authState = {
+    ...authState,
+    access_token:  j.access_token,
+    refresh_token: j.refresh_token || authState.refresh_token,
+    expires_at:    Date.now() + (j.expires_in || 3600) * 1000,
+    last_activity: Date.now()
+  };
+  saveAuthToStorage(authState);
+  return authState.access_token;
+}
+// Return {apikey, Authorization} with a fresh access token (refreshing if near expiry).
+async function supabaseAuthHeaders(){
+  if(!authState) throw new Error('Not signed in');
+  if(!authState.expires_at || Date.now() > (authState.expires_at - ACCESS_TOKEN_SLACK)){
+    await supabaseRefresh();
+  }
+  return {
+    'apikey':        SUPABASE_ANON_KEY,
+    'Authorization': 'Bearer ' + authState.access_token
+  };
+}
+// Sign out everywhere — invalidates the refresh token server-side so other
+// devices using this account lose their session on next refresh.
+async function supabaseSignOutAllDevices(){
+  try {
+    const headers = await supabaseAuthHeaders();
+    await fetch(`${SUPABASE_URL}/auth/v1/logout?scope=global`, {
+      method: 'POST',
+      headers
+    });
+  } catch(e){ console.warn('[signout] server call failed, clearing local anyway', e); }
+  authState = null;
+  clearAuthFromStorage();
+  location.reload();
 }
 
 function initApp(){
@@ -5366,40 +5477,65 @@ function showUpdateBar(live){
   document.body.appendChild(bar);
 }
 
+function confirmSignOutAllDevices(){
+  const ok = confirm('Sign out everywhere?\n\nThis signs out this device AND every other device using this account. You will need to sign in again to view the dashboard.');
+  if(!ok) return;
+  supabaseSignOutAllDevices();
+}
+
+// Called from the sign-in button / Enter key on the lock screen.
 async function checkPassword(){
-  const input = document.getElementById('lockInput').value;
-  const hashed = await hashPassword(input);
-  if(hashed === DASHBOARD_HASH){
+  const email = (document.getElementById('lockEmail').value || '').trim().toLowerCase();
+  const password = document.getElementById('lockInput').value;
+  const errEl = document.getElementById('lockError');
+  const btn = document.getElementById('lockBtn');
+  if(!email || !password){
+    errEl.textContent = 'Email and password are both required';
+    return;
+  }
+  if(btn){ btn.disabled = true; btn.textContent = 'Signing in…'; }
+  errEl.textContent = '';
+  try {
+    const session = await supabaseSignIn(email, password);
     const remember = document.getElementById('rememberMe')?.checked;
+    authState = session;
     if(remember){
-      localStorage.setItem('tuc_cash_remembered', '1');
-    } else {
-      sessionStorage.setItem('tuc_unlocked', '1');
-    }
+      saveAuthToStorage(authState);
+    } // If the box is off, we skip persisting — session dies with the tab
     document.getElementById('lockScreen').style.display = 'none';
     document.getElementById('lockInput').value = '';
-    document.getElementById('lockError').textContent = '';
+    document.getElementById('lockEmail').value = '';
     initApp();
-  } else {
-    document.getElementById('lockError').textContent = 'Incorrect password';
-    document.getElementById('lockInput').value = '';
-    document.getElementById('lockInput').focus();
+  } catch(e){
+    errEl.textContent = e.message && /invalid/i.test(e.message) ? 'Incorrect email or password' : ('Sign in failed: ' + e.message);
     const inp = document.getElementById('lockInput');
     inp.style.borderColor = 'var(--red)';
     setTimeout(()=>{ inp.style.borderColor = ''; }, 1500);
+  } finally {
+    if(btn){ btn.disabled = false; btn.textContent = 'Sign In'; }
   }
 }
 
-// Gate everything behind auth — nothing loads until correct password entered
+// Gate everything behind Supabase Auth — nothing loads until a valid session
+// is present (restored from localStorage or freshly obtained via signin).
 document.addEventListener('DOMContentLoaded', ()=>{
-  const remembered = localStorage.getItem('tuc_cash_remembered') === '1';
-  const sessioned  = sessionStorage.getItem('tuc_unlocked') === '1';
-  if(remembered || sessioned){
+  const saved = loadAuthFromStorage();
+  if(saved && sessionStillValid(saved)){
+    authState = saved;
+    touchActivity();
     document.getElementById('lockScreen').style.display = 'none';
     initApp();
   } else {
+    if(saved && !sessionStillValid(saved)){
+      // Blew past the 60-day window — wipe and show login
+      clearAuthFromStorage();
+    }
     document.getElementById('lockScreen').style.display = 'flex';
-    setTimeout(()=>{ document.getElementById('lockInput').focus(); }, 100);
+    setTimeout(()=>{
+      const emailInp = document.getElementById('lockEmail');
+      const pwInp    = document.getElementById('lockInput');
+      (emailInp && !emailInp.value ? emailInp : pwInp)?.focus();
+    }, 100);
   }
 });
 
