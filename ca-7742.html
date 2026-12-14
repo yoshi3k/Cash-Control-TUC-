@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Cash Control v26</title>
+<title>Cash Control v27</title>
 <link rel="icon" type="image/png" href="icon-180.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png">
@@ -230,7 +230,7 @@ h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:5px}
     <button class="btn btn-primary" id="lockBtn" onclick="checkPassword()" style="width:100%;padding:14px;font-size:15px">Sign In</button>
     <div id="lockError" style="color:var(--red);font-size:13px;margin-top:12px;min-height:18px"></div>
   </div>
-  <div style="font-size:11px;color:#333">v26 · TUC Cash Command Center</div>
+  <div style="font-size:11px;color:#333">v27 · TUC Cash Command Center</div>
 </div>
 
 <div id="copyModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9000;padding:20px;overflow-y:auto">
@@ -335,7 +335,7 @@ h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:5px}
   <header style="margin-bottom:14px;border-bottom:2px solid var(--border);padding-bottom:14px">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
       <div>
-        <h1 style="cursor:pointer" onclick="goHome()">Cash Control Dashboard <span style="font-size:16px;font-weight:400;color:#555">v26</span></h1>
+        <h1 style="cursor:pointer" onclick="goHome()">Cash Control Dashboard <span style="font-size:16px;font-weight:400;color:#555">v27</span></h1>
         <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">
           <div class="subtitle">The Upper Cabinet Ltd</div>
           <span class="badge status-monthly" id="updateDateBadge">Updated: --</span>
@@ -1003,7 +1003,7 @@ h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:5px}
 <script>
 // APP_VER tracks the deployed version. Bumped by the GitHub Actions workflow
 // along with the <title>, footer, header span, and state.version.
-const APP_VER = '26';
+const APP_VER = '27';
 
 function makeId(){ return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2,10); }
 
@@ -4979,7 +4979,7 @@ function saveSettingsFromModal(){
 }
 function exportAllData(){
   const backup = {
-    version: '26',
+    version: '27',
     exportedAt: new Date().toISOString(),
     state: {
       ...state,
