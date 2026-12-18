@@ -629,9 +629,13 @@ h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:5px}
           <label for="billIsPayroll" style="cursor:pointer;font-size:13px;color:var(--text)">Marking this bill as paid triggers payroll tax remittance</label>
           <span id="billPayrollPreview" style="margin-left:auto;font-size:12px;color:#86efac"></span>
         </div>
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:10px 12px;background:var(--bg);border:1px solid #3a2a1a;border-radius:6px">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;padding:10px 12px;background:var(--bg);border:1px solid #3a2a1a;border-radius:6px">
           <input type="checkbox" id="billFundedByReserve" style="width:16px;height:16px;cursor:pointer;accent-color:#eab308">
           <label for="billFundedByReserve" style="cursor:pointer;font-size:13px;color:var(--text)">💰 Funded by Overhead Reserve (excluded from cash flow; paid from Reserve)</label>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:10px 12px;background:var(--bg);border:1px solid #1e3a5f;border-radius:6px">
+          <input type="checkbox" id="billFundedByMaterials" style="width:16px;height:16px;cursor:pointer;accent-color:#3b82f6">
+          <label for="billFundedByMaterials" style="cursor:pointer;font-size:13px;color:var(--text)">📦 Funded by Materials Account (excluded from cash flow; paid from Materials — e.g. supplier invoices covered by job deposits)</label>
         </div>
         <div class="action-bar">
           <button class="btn btn-primary" onclick="saveBill()">Save</button>
@@ -1506,7 +1510,7 @@ function annualizedMonthlyBurn(){
   let total = 0;
   state.bills.forEach(b=>{
     // Reserve-funded bills don't hit checking — excluded from burn
-    if(b.fundedByReserve) return;
+    if(b.fundedByReserve || b.fundedByMaterials) return;
     if(b.frequency==='monthly')    total += b.amount;
     else if(b.frequency==='biweekly')  total += b.amount*26/12;
     else if(b.frequency==='weekly')    total += b.amount*52/12;
@@ -1598,8 +1602,8 @@ function compute(days=currentHorizon){
   const incoming = upcomingCashIns(days).reduce((s,x)=>s+x.amount,0);
   // Include all unpaid bills within the window, including past-due ones
   // Reserve-funded bills are EXCLUDED — they come from Overhead Reserve, not checking
-  const bills = expandBills(days).filter(x=>!x.fundedByReserve).reduce((s,x)=>s+x.amount,0);
-  const oneTimeUpcoming = state.bills.filter(x=>x.frequency==='one-time' && !x.fundedByReserve && daysFromSnapshot(x.date)<=30 && !(x.paidDates||[]).includes(x.date)).reduce((s,x)=>s+x.amount,0);
+  const bills = expandBills(days).filter(x=>!x.fundedByReserve && !x.fundedByMaterials).reduce((s,x)=>s+x.amount,0);
+  const oneTimeUpcoming = state.bills.filter(x=>x.frequency==='one-time' && !x.fundedByReserve && !x.fundedByMaterials && daysFromSnapshot(x.date)<=30 && !(x.paidDates||[]).includes(x.date)).reduce((s,x)=>s+x.amount,0);
   // Add monthly Overhead Reserve transfer as a projected outflow from checking (approx one per month in window)
   const monthsInWindow = Math.max(1, Math.floor(days/30));
   const reserveTransferOut = Number(settings.overheadMonthlyTarget||0) * monthsInWindow;
@@ -1649,7 +1653,7 @@ function buildForecastRows(days=currentHorizon){
       }));
   }
   // Include all unpaid bills including past-due (exclude reserve-funded — those don't hit checking)
-  expandBills(days).filter(x=>!x.fundedByReserve).forEach(x=>events.push({
+  expandBills(days).filter(x=>!x.fundedByReserve && !x.fundedByMaterials).forEach(x=>events.push({
     date:x.occurrenceDate,
     label:`<strong>${x.name}</strong><div class="small">${x.category}</div>`,
     amount:-x.amount, type:'bill'
@@ -1757,7 +1761,7 @@ function buildAllEvents(days){
     date:x.date, name:x.client, sub:x.job || x.type, amount:x.amount, type:'in'
   }));
   // Bills (unpaid, excluding reserve-funded — those don't hit checking)
-  expandBills(days).filter(x=>!x.fundedByReserve).forEach(x=>events.push({
+  expandBills(days).filter(x=>!x.fundedByReserve && !x.fundedByMaterials).forEach(x=>events.push({
     date:x.occurrenceDate, name:x.name, sub:x.category, amount:-x.amount, type:'out'
   }));
   // Monthly Overhead Reserve transfer
@@ -1844,7 +1848,7 @@ function computeAtAGlance(){
     });
   }
   // Next big bill (>$500, not reserve-funded)
-  const bigBill = expandBills(180).filter(x=>!x.fundedByReserve && x.amount >= 500).sort((a,b)=>a.occurrenceDate.localeCompare(b.occurrenceDate))[0];
+  const bigBill = expandBills(180).filter(x=>!x.fundedByReserve && !x.fundedByMaterials && x.amount >= 500).sort((a,b)=>a.occurrenceDate.localeCompare(b.occurrenceDate))[0];
   if(bigBill){
     tiles.push({
       pillCls: 'red',
@@ -3098,7 +3102,7 @@ function renderBurnBreakdown(el){
 
   const billLines = [];
   state.bills.forEach(b=>{
-    if(b.fundedByReserve) return; // excluded from burn — paid from Overhead Reserve
+    if(b.fundedByReserve || b.fundedByMaterials) return; // excluded from burn — paid from Overhead Reserve
     let mo = 0;
     if(b.frequency==='monthly')        mo = b.amount;
     else if(b.frequency==='biweekly')  mo = b.amount*26/12;
@@ -3398,6 +3402,7 @@ function startBillAdd(){
   document.getElementById('billFrequency').value='one-time';
   document.getElementById('billIsPayroll').checked=false;
   document.getElementById('billFundedByReserve').checked=false;
+  const mats = document.getElementById('billFundedByMaterials'); if(mats) mats.checked=false;
   document.getElementById('billPayrollPreview').textContent='';
 }
 function editBill(id){
@@ -3411,6 +3416,7 @@ function editBill(id){
   document.getElementById('billJob').value=x.job||'';
   document.getElementById('billIsPayroll').checked=!!x.isPayrollBill;
   document.getElementById('billFundedByReserve').checked=!!x.fundedByReserve;
+  const matsEdit = document.getElementById('billFundedByMaterials'); if(matsEdit) matsEdit.checked=!!x.fundedByMaterials;
   togglePayrollRemittanceNote();
   document.getElementById('billFormWrap').classList.add('open');
 }
@@ -3430,7 +3436,8 @@ function saveBill(){
     job: document.getElementById('billJob').value||'',
     paidDates: old?.paidDates || [],
     isPayrollBill: document.getElementById('billIsPayroll').checked,
-    fundedByReserve: document.getElementById('billFundedByReserve').checked
+    fundedByReserve: document.getElementById('billFundedByReserve').checked,
+    fundedByMaterials: document.getElementById('billFundedByMaterials')?.checked || false
   };
   if(id) state.bills = state.bills.map(x=>x.id===id?payload:x);
   else state.bills.unshift(payload);
@@ -3453,6 +3460,17 @@ function markBillPaid(id){
     state.tax.overheadPayments.push({date:payDate, amount:bill.amount, billName:bill.name});
     showToast(`✓ ${bill.name} paid ${money2(bill.amount)} from Overhead Reserve`);
     save('Bill Paid from Reserve'); forceRefresh();
+    return;
+  }
+  // Materials-funded bills deduct from Materials Account (a8), not checking
+  if(bill.fundedByMaterials){
+    const materials = state.accounts.find(a=>a.id==='a8');
+    if(materials){
+      state.balanceHistory.unshift({id:makeId(),accountName:materials.name,oldBalance:materials.balance,newBalance:materials.balance - bill.amount,date:payDate});
+      materials.balance -= bill.amount; materials.updated = payDate;
+    }
+    showToast(`✓ ${bill.name} paid ${money2(bill.amount)} from Materials Account`);
+    save('Bill Paid from Materials'); forceRefresh();
     return;
   }
   const acct = state.accounts.find(a=>a.name.toLowerCase().includes('checking'));
@@ -3518,12 +3536,13 @@ function renderBillsTable(){
     return aNext.localeCompare(bNext);
   });
   document.getElementById('billsTable').innerHTML = rows.length ? rows.map(x=>`
-    <tr${x.fundedByReserve ? ' style="opacity:0.75"' : ''}>
+    <tr${x.fundedByReserve || x.fundedByMaterials ? ' style="opacity:0.75"' : ''}>
       <td data-label="Name">
         <strong>${x.name}</strong>
         <div class="small">${x.job || 'Overhead'}</div>
         ${x.isPayrollBill ? `<div class="small" style="color:#86efac;margin-top:2px">⚡ Payroll remittance</div>` : ''}
         ${x.fundedByReserve ? `<div class="small" style="color:#eab308;margin-top:2px">💰 Funded by Overhead Reserve</div>` : ''}
+        ${x.fundedByMaterials ? `<div class="small" style="color:#93c5fd;margin-top:2px">📦 Funded by Materials Account</div>` : ''}
       </td>
       <td data-label="Category">${x.category}</td>
       <td data-label="Frequency"><span class="badge status-${x.frequency}">${x.frequency}</span></td>
@@ -3532,6 +3551,7 @@ function renderBillsTable(){
         ${money2(x.amount)}
         ${x.isPayrollBill ? `<div class="small" style="color:#86efac">+${money2(calcPayrollRemittance(x.amount).total)} remittance</div>` : ''}
         ${x.fundedByReserve ? `<div class="small" style="color:#eab308">from Reserve</div>` : ''}
+        ${x.fundedByMaterials ? `<div class="small" style="color:#93c5fd">from Materials</div>` : ''}
       </td>
       <td><div class="action-bar" style="margin-bottom:0"><button class="mini-btn" onclick="editBill('${x.id}')">Edit</button><button class="mini-btn" onclick="markBillPaid('${x.id}')">Mark Paid</button><button class="mini-btn" onclick="removeBill('${x.id}')">Delete</button></div></td>
     </tr>
